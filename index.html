@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Neon Exile Prototype</title>
+<meta name="claude:search" content="A landscape side-view 3D running race prototype. Jump, double jump and slide past hazards, grab gems and power-ups, and beat a bot to the gate. Neon low-poly side-scrolling runner style.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#070a1a">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#070a1a;color:#eafaff;font:600 15px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#app{position:fixed;left:0;top:0;width:100%;height:100%}
+#app.turn{width:100vh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
+#hud{position:absolute;left:16px;right:16px;top:8px;pointer-events:none}
+.row{display:flex;justify-content:space-between}
+#bar{position:relative;height:5px;background:#ffffff22;border-radius:3px;margin-top:8px}
+#bar i{position:absolute;top:-4px;width:13px;height:13px;margin-right:-6px;border-radius:50%}
+#me{background:#2ee6ff}#foe{background:#ff9b2e}
+.pad{position:absolute;bottom:12px;width:74px;height:74px;border-radius:50%;border:2px solid #2ee6ff88;background:#0b1430aa;color:#eafaff;font:700 13px system-ui;touch-action:none}
+#bj{right:16px}#bs{left:16px}#bp{left:104px;border-color:#ffd84a88}#bp:disabled{opacity:.3}
+#panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#070a1acc;text-align:center;padding:12px;overflow:auto}
+#panel[hidden]{display:none}
+h1{margin:0;font-size:28px;letter-spacing:4px;color:#2ee6ff}
+p{margin:0;line-height:1.45;max-width:520px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.opts button{font:600 13px system-ui;padding:7px 13px;border-radius:20px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}
+.opts button[aria-pressed=true]{background:#2ee6ff;color:#05121c}
+#go{font:700 17px system-ui;padding:11px 34px;border:0;border-radius:30px;background:#ffd84a;color:#1b1400}
+#shop{position:absolute;top:0;bottom:0;right:0;width:62%;box-sizing:border-box;padding:10px 14px;background:#070a1ae6;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#shop[hidden]{display:none}
+.shopping #hud,.shopping .pad{display:none}
+#shop .opts{justify-content:flex-start;align-items:center;gap:6px}
+#shop b{width:52px;font-size:13px}
+#name{font:600 14px system-ui;padding:6px 10px;border-radius:8px;border:1px solid #2ee6ff88;background:#0b1430;color:#eafaff;width:150px;user-select:text;-webkit-user-select:text}
+#done{align-self:flex-start;font:700 14px system-ui;padding:8px 24px;border:0;border-radius:20px;background:#ffd84a;color:#1b1400}
+#note{font-size:13px;color:#ffd84a;min-height:18px}
+#count{position:absolute;top:28%;width:100%;text-align:center;font-size:56px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="c"></canvas>
+<div id="hud"><div class="row"><span id="pos">1st</span><span id="gems">◆ 0</span><span id="time">0.0s</span></div><div id="bar"><i id="foe"></i><i id="me"></i></div></div>
+<div id="count"></div>
+<button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bj">JUMP</button>
+<div id="panel"><h1>NEON EXILE</h1>
+<p id="msg">Beat the orange rival to the gate. Tap JUMP twice to double jump.<br>Yellow lines speed you up. Orange pads launch you to higher lines.<br>Grab a power-up, then tap POWER.</p>
+<div class="opts" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
+<div class="opts"><button id="open">My runner</button><button id="vs">Rival: bot</button><button id="mute">Sound: on</button></div>
+<button id="go">Start race</button></div>
+<div id="shop" hidden>
+<div class="opts"><input id="name" maxlength="14" placeholder="Runner name" aria-label="Runner name"><span id="rank"></span></div>
+<div class="opts" id="suit"><b>Suit</b></div>
+<div class="opts" id="helmet"><b>Head</b></div>
+<div class="opts" id="trail"><b>Trail</b></div>
+<div id="note"></div>
+<button id="done">Done</button>
+</div>
+</div>
+<script src="babylon.js"></script>
+<script src="game.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
