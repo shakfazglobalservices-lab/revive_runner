@@ -20,7 +20,10 @@ canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
 #bar i{position:absolute;top:-4px;width:13px;height:13px;margin-right:-6px;border-radius:50%}
 #me{background:#2ee6ff}#foe{background:#ff9b2e}
 .pad{position:absolute;bottom:12px;width:74px;height:74px;border-radius:50%;border:2px solid #2ee6ff88;background:#0b1430aa;color:#eafaff;font:700 13px system-ui;touch-action:none}
-#bj{right:16px}#bm{right:104px;border-color:#f0a348aa}#bs{left:16px}#bp{left:104px;border-color:#ffd84a88}#bp:disabled{opacity:.3}#ba{left:192px;border-color:#c45bffaa;background:#251044cc}#ba:disabled{opacity:.35}
+#bj{right:16px}#bm{right:104px;border-color:#f0a348aa}#bs{left:16px}#bp{left:104px;border-color:#ffd84a88}#bp:disabled{opacity:.3}
+#artifact-controls{position:absolute;right:16px;bottom:102px;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:9px;max-width:min(58vw,560px);perspective:700px;z-index:2}
+.artifact-control{width:92px;min-height:66px;padding:7px 6px;border:1px solid #c45bffcc;border-radius:15px;background:linear-gradient(145deg,#32116bcc,#0b1430e8);color:#f4eaff;box-shadow:0 5px 0 #160a2d,0 0 18px #c45bff44,inset 0 1px #ffffff2b;font:800 10px system-ui;transform:rotateY(-5deg);transition:transform .12s,filter .12s,opacity .12s;touch-action:none}
+.artifact-control:hover{transform:translateY(-3px) rotateY(-5deg);filter:brightness(1.25)}.artifact-control:active{transform:translateY(4px) rotateY(-5deg);box-shadow:0 1px 0 #160a2d}.artifact-control .artifact-glyph{display:block;color:#ffd15c;font-size:21px;line-height:22px}.artifact-control .artifact-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.artifact-control .artifact-level{display:block;color:#bba8dd;font-size:9px;margin-top:2px}.artifact-control.spent{opacity:.34;filter:grayscale(.8);box-shadow:0 2px 0 #160a2d}.artifact-control.spent .artifact-level{color:#ff9b9b}
 #bc{right:16px;bottom:96px;border-color:#c45bff;background:#2a1050cc}#bc[hidden]{display:none}#bc:disabled{opacity:.7}
 #slowfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,#8b2be066)}#slowfx.on{opacity:1}
 #install{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;width:min(440px,92%);box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid #2ee6ff;background:#0b1430f5;font-size:13px;line-height:1.35}
@@ -43,7 +46,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 #go{font:900 18px system-ui;letter-spacing:.4px;padding:13px 42px;margin-top:18px;border:0;border-radius:30px;background:linear-gradient(#ffe67b,#ffbd24);color:#1b1400;box-shadow:0 6px 0 #9a5b08,0 0 28px #ffd84a66}
 #shop{position:absolute;top:0;bottom:0;right:0;width:min(62%,900px);box-sizing:border-box;padding:28px 34px;background:linear-gradient(135deg,#070a1af2,#101a3de8);border-left:1px solid #2ee6ff55;box-shadow:-24px 0 70px #0008;backdrop-filter:blur(8px);overflow:auto;display:flex;flex-direction:column;gap:14px}
 #shop[hidden]{display:none}
-.shopping #hud,.shopping .pad,.shopping #install{display:none}
+.shopping #hud,.shopping .pad,.shopping #artifact-controls,.shopping #install{display:none}
 #shop h2{margin:0;color:#eafaff;font-size:25px;letter-spacing:2px;font-style:italic;text-shadow:0 2px #182c75}
 #shop .shop-subtitle{margin:-8px 0 2px;color:#91b9d9;font-size:12px}
 #shop .opts{justify-content:flex-start;align-items:center;gap:8px}
@@ -79,7 +82,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 <div id="install" hidden><span id="why"></span><button id="later">Not now</button><button id="yes">Install</button></div>
 <div id="count"></div>
 <div id="tip"></div>
-<button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="ba" disabled>ARTIFACT</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button>
+<button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button><div id="artifact-controls" aria-label="Artifact controllers"></div>
 <div id="panel"><div class="ready-card"><h1>REVIVED <span>RUNNER</span></h1>
 <p id="msg">Beat the rival to the gate. JUMP twice for a double jump, SLIDE at green hatches, and SMASH orange blocks.</p>
 <div class="group"><div class="group-label">Difficulty</div><div class="opts" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div></div>

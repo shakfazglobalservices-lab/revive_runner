@@ -333,7 +333,7 @@ function core(d) {
 }
 function useCore() {
   if (state !== 'race' || !player.cores || rival.slow || rival.done !== null) return;
-  player.cores--; rival.slow = 5 + artifactEffect('chronoLens') * 2;
+  player.cores--; rival.slow = 5;
   burst(dir * rival.d, rival.y + 1.2, '#c45bff');
   tone(900, 120, .7, 'sine', .14); tone(450, 60, .9, 'triangle', .1, .05);
 }
@@ -462,7 +462,8 @@ const item = (slot, name) => ITEMS[slot].find(i => i[0] === name) || ITEMS[slot]
 const artifact = id => ARTIFACTS.find(a => a.id === id);
 const artifactLevel = id => Math.min(artifact(id)?.max || 0, +(profile.artifacts[id] || 0));
 const artifactEquipped = id => profile.equippedArtifacts.includes(id) && artifactLevel(id) > 0;
-const artifactEffect = id => artifactLevel(id);
+const artifactActive = id => !!player.artifactEffects?.[id];
+const artifactEffect = id => artifactActive(id) ? artifactLevel(id) : 0;
 window.setArtifactCatalog = rows => {
   if (!Array.isArray(rows) || !rows.length) return;
   const catalog = rows.filter(row => row.active !== false).map(row => ({
@@ -611,6 +612,17 @@ function renderArtifacts() {
       save(); renderArtifacts();
     };
     card.append(button); list.append(card);
+  }
+  renderArtifactControls();
+}
+function renderArtifactControls() {
+  const root = $('artifact-controls'); if (!root) return;
+  root.replaceChildren();
+  for (const id of profile.equippedArtifacts) {
+    const a = artifact(id); if (!a) continue;
+    const used = player.artifactUsed?.has(id), button = document.createElement('button'); button.className = `artifact-control${used ? ' spent' : ''}`; button.dataset.artifact = id; button.disabled = used;
+    button.innerHTML = `<span class="artifact-glyph">${a.icon}</span><span class="artifact-name">${a.name}</span><span class="artifact-level">Lv.${artifactLevel(id)} · ${used ? 'USED' : 'READY'}</span>`;
+    button.onclick = () => useArtifact(id); root.append(button);
   }
 }
 $('open').onclick = () => {
@@ -767,7 +779,7 @@ const sfx = {
 
 let state = 'menu', time = 0, count = 0, collected = 0, shake = 0, beat = 0;
 function reset(r) {
-  Object.assign(r, { d: 0, y: 0, vy: 0, jumps: 0, slide: 0, stun: 0, safe: 0, boost: 0, shield: 0, magnet: 0, slow: 0, boots: 0, line: false, smash: 0, cool: 0, under: null, chosen: new Set(), broke: new Set(), held: null, cores: 0, tick: 0, done: null, seen: null, again: null });
+  Object.assign(r, { d: 0, y: 0, vy: 0, jumps: 0, slide: 0, stun: 0, safe: 0, boost: 0, shield: 0, magnet: 0, slow: 0, boots: 0, line: false, smash: 0, cool: 0, under: null, chosen: new Set(), broke: new Set(), held: null, cores: 0, tick: 0, done: null, seen: null, again: null, onSlope: false, artifactUsed: new Set(), artifactEffects: {} });
 }
 function orient() {
   world.scaling.x = dir;
@@ -780,7 +792,7 @@ function start() {
   raceLength = RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)];
   finishParts.forEach((mesh, i) => { mesh.position.x = raceLength; mesh.material = mat(i === 2 ? '#ffffff' : level === 'easy' ? '#4dffb0' : level === 'impossible' ? '#ff3d55' : '#ffd84a', .9); });
   applyEnvironment();
-  reset(player); reset(rival);
+  reset(player); reset(rival); renderArtifactControls();
   time = 0; count = 3; collected = 0; state = 'count';
   tape = []; ghost = raceMode === 'ghost' ? run : raceMode === 'revived' ? revivedRun : null;
   for (const g of [...gems, ...pickups]) { g.taken = false; g.mesh.setEnabled(true); g.mesh.position.set(g.d, g.y ?? .9, 0); }
@@ -818,16 +830,26 @@ function usePower() {
   if (k === 'boots') player.boots = 8;
   sfx.power();
 }
-function useArtifact() {
-  if (state !== 'race') return;
-  if (artifactEquipped('portalCore')) {
+function useArtifact(id) {
+  if (state !== 'race' || !artifactEquipped(id) || player.artifactUsed.has(id)) return;
+  const level = artifactLevel(id); player.artifactUsed.add(id); player.artifactEffects[id] = true;
+  renderArtifactControls();
+  if (id === 'gemAmplifier') { sfx.power(); return; }
+  if (id === 'portalCore') {
     const step = raceLength >= 1000 ? 1000 : 100;
     player.d = Math.min(raceLength - 24, Math.ceil((player.d + 1) / step) * step);
     player.safe = 1.2; burst(dir * player.d, player.y + 1, '#c45bff'); sfx.launch(); return;
   }
-  if (artifactEquipped('jetpack')) { player.boost = 4 + artifactEffect('jetpack'); player.vy = 8; sfx.launch(); return; }
-  if (artifactEquipped('helipad')) { player.vy = 14; player.jumps = 1; sfx.launch(); return; }
-  if (artifactEquipped('hovercar')) { player.boost = 5; player.shield = 3; sfx.power(); }
+  if (id === 'jetpack') { player.boost = 4 + level; player.vy = 8; sfx.launch(); return; }
+  if (id === 'helipad') { player.vy = 14; player.jumps = 1; player.shield = level; sfx.launch(); return; }
+  if (id === 'hovercar') { player.boost = 5; player.shield = 3 + level; sfx.power(); return; }
+  if (id === 'chronoLens') { rival.slow = 5 + level * 2; burst(dir * rival.d, rival.y + 1.2, '#c45bff'); sfx.power(); return; }
+  sfx.power();
+  renderArtifactControls();
+}
+function useNextArtifact() {
+  const id = profile.equippedArtifacts.find(id => !player.artifactUsed.has(id) && artifactEquipped(id));
+  if (id) useArtifact(id);
 }
 function act(a) {
   if (state !== 'race') return;
@@ -835,14 +857,14 @@ function act(a) {
   if (a === 'slide') slide(player);
   if (a === 'smash') smash(player);
   if (a === 'power') usePower();
-  if (a === 'artifact') useArtifact();
+  if (a === 'artifact') useNextArtifact();
   if (a === 'core') useCore();
 }
 addEventListener('keydown', e => {
   const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power', r: 'artifact', q: 'core', Shift: 'core' }[e.key];
   if (a && state === 'race') { e.preventDefault(); if (!e.repeat) act(a); }
 });
-for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['ba', 'artifact'], ['bm', 'smash'], ['bc', 'core']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
+for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['bm', 'smash'], ['bc', 'core']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
 let touch = null;
 canvas.addEventListener('pointerdown', e => touch = { x: e.clientX, y: e.clientY, id: e.pointerId });
 addEventListener('pointermove', e => {
@@ -1113,9 +1135,8 @@ function update(dt) {
   $('bc').textContent = slowing ? `SLOW ${Math.ceil(rival.slow)}` : `SLOW ×${player.cores}`;
   $('bp').disabled = !player.held;
   $('bp').textContent = player.held ? player.held.toUpperCase() : 'POWER';
-  const artifactReady = artifactEquipped('portalCore') || artifactEquipped('jetpack') || artifactEquipped('helipad') || artifactEquipped('hovercar');
-  $('ba').disabled = !artifactReady;
-  $('ba').textContent = artifactEquipped('portalCore') ? `PORTAL Lv.${artifactLevel('portalCore')}` : 'ARTIFACT';
+  const artifactControls = $('artifact-controls');
+  artifactControls.hidden = state !== 'race' || !profile.equippedArtifacts.length;
   for (const [id, r] of [['me', player], ['foe', rival]]) {
     const pct = Math.min(100, r.d / raceLength * 100) + '%';
     $(id).style.right = dir < 0 ? pct : 'auto'; $(id).style.left = dir < 0 ? 'auto' : pct;
