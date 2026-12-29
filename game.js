@@ -209,7 +209,11 @@ const ITEMS = {
 const RANKS = [[0, 'Rookie'], [500, 'Runner'], [2000, 'Elite'], [5000, 'Legend']];
 const profile = { name: '', wallet: 0, total: 0, owned: [], suit: 'Cyan', helmet: 'Visor', trail: 'None' };
 try { Object.assign(profile, JSON.parse(localStorage.getItem('ne-profile')) || {}); } catch {}
-const save = () => { try { localStorage.setItem('ne-profile', JSON.stringify(profile)); } catch {} };
+const save = () => {
+  profile.saved_at = Date.now();
+  try { localStorage.setItem('ne-profile', JSON.stringify(profile)); } catch {}
+  window.onSave?.(); // cloud.js copies it online
+};
 const rank = () => RANKS.reduce((n, [need], i) => profile.total >= need ? i : n, 0);
 const item = (slot, name) => ITEMS[slot].find(i => i[0] === name) || ITEMS[slot][0];
 
@@ -511,7 +515,7 @@ function draw(r, dt) {
 function finish() {
   state = 'menu';
   const before = rank();
-  profile.wallet += collected; profile.total += collected; save(); wear();
+  profile.wallet += collected; profile.total += collected; wear();
   const record_ = !run || player.done < run.time;
   if (record_) {
     run = { time: player.done, tape };
@@ -521,6 +525,7 @@ function finish() {
   const won = rival.done === null || player.done <= rival.done, key = 'ne4-best-' + level;
   let best = null;
   try { best = +localStorage.getItem(key) || null; if (!best || player.done < best) localStorage.setItem(key, best = player.done); } catch {}
+  save();
   $('msg').innerHTML = `${won ? 'You win!' : 'The rival got there first.'}${record_ ? ' New best run saved.' : ''}<br>Time ${player.done.toFixed(1)}s · ${collected} gems · ${level}${best ? ` · best ${best.toFixed(1)}s` : ''}<br>Wallet ◆ ${profile.wallet}${rank() > before ? ` · New rank: ${RANKS[rank()][1]}!` : ''}`;
   $('go').textContent = 'Race again';
   $('panel').hidden = false;

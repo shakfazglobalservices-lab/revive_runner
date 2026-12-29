@@ -1,0 +1,75 @@
+// Cloud profiles (Supabase). The game always saves on the device first; this copies it online.
+// Only the publishable key belongs here. It is safe in public because of the row rules in supabase/schema.sql.
+(() => {
+  const URL_ = 'https://nkjtvkhbcgshvbeiotiq.supabase.co';
+  const KEY = 'sb_publishable_fLjPOW81FIis_9BgLsa0Cw_-zcrlwdy';
+  const FIELDS = ['name', 'wallet', 'total', 'owned', 'suit', 'helmet', 'trail'];
+  const label = document.getElementById('cloud');
+  const say = text => { label.textContent = text; };
+  if (!window.supabase) return say('Saved on this device only');
+  const db = window.supabase.createClient(URL_, KEY);
+  let uid = null, ready = false, busy = false, timer = 0;
+
+  const read = key => { try { return +localStorage.getItem(key) || 0; } catch { return 0; } };
+  const bests = () => Object.fromEntries(Object.keys(LEVELS).map(l => [l, read('ne4-best-' + l)]).filter(e => e[1]));
+  const fail = error => {
+    console.warn('Cloud save:', error);
+    const why = error.code === 'anonymous_provider_disabled' ? 'guest sign-in is not switched on'
+      : ['PGRST205', '42P01'].includes(error.code) ? 'the profiles table is not created yet'
+      : 'cannot reach the server';
+    say(`Saved on this device · cloud off: ${why}`);
+  };
+  const done = () => say(`Cloud save on · ID ${uid.slice(0, 8)}`);
+
+  // The newer copy wins; best times keep the faster of the two
+  function merge(row) {
+    for (const [level, time] of Object.entries(row.best || {})) {
+      const mine = read('ne4-best-' + level);
+      if (LEVELS[level] && time > 0 && (!mine || time < mine)) try { localStorage.setItem('ne4-best-' + level, time); } catch {}
+    }
+    if (row.saved_at <= (profile.saved_at || 0)) return;
+    for (const f of FIELDS) profile[f] = row[f];
+    profile.saved_at = row.saved_at;
+    try { localStorage.setItem('ne-profile', JSON.stringify(profile)); } catch {}
+    document.getElementById('name').value = profile.name;
+    wear();
+    if (state === 'shop') shop();
+  }
+
+  async function push() {
+    const row = { id: uid, best: bests(), saved_at: profile.saved_at || Date.now() };
+    for (const f of FIELDS) row[f] = profile[f];
+    const { error } = await db.from('profiles').upsert(row);
+    error ? fail(error) : done();
+  }
+
+  // Sign in as a guest (first visit only), fetch the online copy, then send ours
+  async function connect() {
+    if (busy) return;
+    busy = true;
+    say('Connecting…');
+    try {
+      let { data: { session } } = await db.auth.getSession();
+      if (!session) {
+        const { data, error } = await db.auth.signInAnonymously();
+        if (error) throw error;
+        session = data.session;
+      }
+      uid = session.user.id;
+      const { data: row, error } = await db.from('profiles').select('*').eq('id', uid).maybeSingle();
+      if (error) throw error;
+      if (row) merge(row);
+      ready = true;
+      await push();
+    } catch (error) { fail(error); }
+    busy = false;
+  }
+
+  // Wait a moment after the last change, so typing a name sends one update
+  window.onSave = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ready ? push().catch(fail) : connect(), 1200);
+  };
+  addEventListener('online', () => window.onSave());
+  connect();
+})();
