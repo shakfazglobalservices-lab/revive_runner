@@ -96,6 +96,6 @@ p{margin:0;line-height:1.45;max-width:520px}
 <script src="install.js"></script>
 <script src="supabase.js"></script>
 <script src="cloud.js"></script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})</script>
 </body>
 </html>
