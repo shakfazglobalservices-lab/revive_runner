@@ -14,7 +14,7 @@
   function offer() {
     if (get('sessionStorage', 'ne-asked') || get('localStorage', 'ne-installed')) return;
     set('sessionStorage', 'ne-asked');
-    why.textContent = ios ? 'Install Neon Exile: tap Share, then “Add to Home Screen”.' : 'Install Neon Exile for full screen and offline play.';
+    why.textContent = ios ? 'Install Revived Runner: tap Share, then “Add to Home Screen”.' : 'Install Revived Runner for full screen and offline play.';
     yes.textContent = ios ? 'I added it' : 'Install';
     box.hidden = false;
   }

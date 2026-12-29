@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Neon Exile Prototype</title>
+<title>Revived Runner</title>
+<link rel="icon" href="favicon.ico">
 <meta name="claude:search" content="A landscape side-view 3D running race prototype. Jump, double jump and slide past hazards, grab gems and power-ups, and beat a bot to the gate. Neon low-poly side-scrolling runner style.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#070a1a">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#050a24">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#070a1a;color:#eafaff;font:600 15px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 #app{position:fixed;left:0;top:0;width:100%;height:100%}
@@ -27,7 +28,11 @@ canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
 #install button{font:700 13px system-ui;padding:8px 14px;border-radius:18px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}#install #yes{background:#ffd84a;border:0;color:#1b1400}
 #panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#070a1acc;text-align:center;padding:12px;overflow:auto}
 #panel[hidden]{display:none}
-h1{margin:0;font-size:28px;letter-spacing:4px;color:#2ee6ff}
+h1{margin:0;font-size:30px;font-style:italic;font-weight:900;letter-spacing:2px;color:#e8f1ff;text-shadow:0 2px 0 #1b2a6b}h1 span{color:#ffbe26}
+#splash{position:absolute;inset:0;z-index:10;background:#050a24;cursor:pointer;transition:opacity .35s}#splash.gone{opacity:0;pointer-events:none}
+#splash img{width:100%;height:100%;object-fit:cover}
+#splash b{position:absolute;right:7%;bottom:7%;padding:10px 22px;border-radius:24px;background:#050a24cc;border:1px solid #ffbe26;color:#fff;font-size:15px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
 p{margin:0;line-height:1.45;max-width:520px}
 .opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .opts button{font:600 13px system-ui;padding:7px 13px;border-radius:20px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}
@@ -48,6 +53,8 @@ p{margin:0;line-height:1.45;max-width:520px}
 </head>
 <body>
 <div id="app">
+<div id="splash" role="button" tabindex="0" aria-label="Revived Runner. Tap to start"><img src="splash.jpg" alt="Revived Runner"><b>Tap to start</b></div>
+<script>{const s=document.getElementById('splash'),go=()=>{s.classList.add('gone');setTimeout(()=>s.remove(),400)};s.onclick=go;s.onkeydown=go;s.focus()}</script>
 <canvas id="c"></canvas>
 <div id="slowfx"></div>
 <div id="hud"><div class="row"><span id="pos">1st</span><span id="gems">◆ 0</span><span id="time">0.0s</span></div><div id="bar"><i id="foe"></i><i id="me"></i></div></div>
@@ -55,7 +62,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 <div id="count"></div>
 <div id="tip"></div>
 <button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button>
-<div id="panel"><h1>NEON EXILE</h1>
+<div id="panel"><h1>REVIVED <span>RUNNER</span></h1>
 <p id="msg">Beat the orange rival to the gate. Tap JUMP twice to double jump.<br>SMASH breaks blocks. Tap SLIDE on a green hatch to take a shortcut.<br>Grab a purple Chrono Core, then tap SLOW to put your rival in slow motion.</p>
 <div class="opts" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
 <div class="opts"><button id="open">My runner</button><button id="vs">Rival: bot</button><button id="mute">Sound: on</button></div>
