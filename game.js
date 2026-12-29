@@ -10,7 +10,7 @@ const camera = new B.FreeCamera('cam', new B.Vector3(0, 3.6, -15), scene);
 camera.fovMode = B.Camera.FOVMODE_HORIZONTAL_FIXED; camera.fov = 1.45 * .66;
 
 const LENGTH = 720, W = 24;
-const LEVELS = { easy: { pace: .93, miss: .22 }, normal: { pace: .97, miss: .11 }, hard: { pace: 1, miss: .03 } };
+const LEVELS = { easy: { pace: .93, miss: .22, short: .25 }, normal: { pace: .97, miss: .11, short: .5 }, hard: { pace: 1, miss: .03, short: .75 } };
 let level = 'normal', muted = false;
 const dir = 1; // runners head to the right of the screen
 
@@ -36,6 +36,8 @@ const cap = (h, r, x, y, z, m, p) => place(B.MeshBuilder.CreateCapsule('c', { he
 let seed = 626;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
+// Shortcut tunnels under the track: [drop point, exit]
+const shortcuts = [{ d0: 170, d1: 235 }, { d0: 465, d1: 530 }], DEEP = -3.6;
 // World: everything on the track is stored by distance d, shown at x = dir * d
 const world = new B.TransformNode('world', scene);
 const hazards = [], platforms = [], gems = [], pickups = [], lines = [], pads = [];
@@ -77,7 +79,7 @@ function buildWorld() {
   });
   let d = 34, since = 0, n = 0, sections = 0, covered = 0; // covered: distance up to which raised lines run overhead
   while (d < LENGTH - 30) {
-    if (++since > 3 && d > covered + 10 && d < LENGTH - 75) {
+    if (++since > 3 && d > covered + 10 && d < LENGTH - 75 && !shortcuts.some(s => d + 62 > s.d0 - 12 && d - 8 < s.d1 + 12)) {
       // A launch pad, then a raised line, and sometimes a second pad up to a higher one
       pad(d - 6, 0);
       rail(d - 1, d + 40, 2.8);
@@ -97,8 +99,10 @@ function buildWorld() {
     }
     const under = d < covered;
     const roll = rnd();
-    const type = roll < .34 ? 'low' : roll < .6 ? 'high' : roll < .8 || under || since < 2 ? 'wall' : 'drone';
-    const h = { d, type, w: .6 };
+    let type = roll < .34 ? 'low' : roll < .6 ? 'high' : roll < .8 || under || since < 2 ? 'wall' : 'drone';
+    if (!under && n % 5 === 1) type = 'crate';
+    const h = { d, type, w: type === 'crate' ? .9 : .6 };
+    if (type === 'crate') { h.y0 = 0; h.y1 = 2.6; h.mesh = crate(d, 0, 3, -.45); h.back = crate(d, 0, 3, 1.15); }
     if (type === 'low') { h.y0 = 0; h.y1 = .85; h.mesh = box(.6, .85, 2.8, d, .425, .4, mat('#ff3d6e', .55), world); }
     if (type === 'wall') { h.y0 = 0; h.y1 = 1.65; h.mesh = box(.5, 1.65, 2.8, d, .825, .4, mat('#a24bff', .5), world); box(.56, .1, 2.86, d, 1.6, .4, mat('#ffffff', .8), world); }
     if (type === 'high') { h.y0 = 1.25; h.y1 = 2.05; h.mesh = box(.6, .8, 2.8, d, 1.65, .4, mat('#ffd84a', .55), world); box(.12, 2.05, .12, d, 1.02, 2, mat('#ffd84a', .4), world); }
@@ -116,11 +120,47 @@ function buildWorld() {
   // Keep the landing spot after each raised line clear, so dropping off is always fair
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i];
-    if (h.y0 < 2.5 && platforms.some(p => h.d > p.d1 - 1 && h.d < p.d1 + 12)) { h.mesh.dispose(); hazards.splice(i, 1); }
+    if (h.y0 < 2.5 && platforms.some(p => h.d > p.d1 - 1 && h.d < p.d1 + 12)) { h.mesh.dispose(); h.back?.dispose(); hazards.splice(i, 1); }
+  }
+  for (const s of shortcuts) {
+    // Clear the way in and the landing, then dig the tunnel
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i];
+      if ((h.d > s.d0 - 14 && h.d < s.d0 + 3) || (h.d > s.d1 - 3 && h.d < s.d1 + 13)) { h.mesh.dispose(); h.back?.dispose(); hazards.splice(i, 1); }
+    }
+    tunnel(s);
   }
   hazards.sort((a, b) => a.d - b.d); // the rival reads them in order
   for (const z of [-1.6, 2.4]) box(.4, 6, .4, LENGTH, 3, z, mat('#ffd84a', .9), world);
   box(.6, .7, 4.4, LENGTH, 6, .4, mat('#ffd84a', .9), world);
+}
+// Stack of breakable blocks
+function crate(d, y, count, z) {
+  const tones = ['#d9822b', '#f0a348', '#c46a1c'];
+  const block = (i, dy, parent) => {
+    const m = box(.9, .84, 1.3, parent ? 0 : d, dy, parent ? 0 : z, mat(tones[i % 3], .45), parent || world);
+    box(.92, .08, 1.32, 0, 0, 0, mat('#ffe2a8', .8), m);
+    box(.08, .84, 1.32, 0, 0, 0, mat('#ffe2a8', .8), m);
+    return m;
+  };
+  const base = block(0, y + .43, null);
+  for (let i = 1; i < count; i++) block(i, i * .87, base);
+  return base;
+}
+function tunnel(s) {
+  const len = s.d1 - s.d0 + 6, mid = s.d0 - 2 + len / 2;
+  box(len, .3, 3, mid, DEEP - .15, .6, mat('#10332f', .5), world);
+  box(len, .08, .1, mid, DEEP, -.9, mat('#4dffb0', 1), world);
+  box(len, 2.5, .1, mid, DEEP + 1.3, 2.2, mat('#0c2b33', .7), world);
+  for (let x = s.d0; x < s.d1; x += 5) box(.3, .08, .08, x, DEEP + 1.4, 2.1, mat('#4dffb0', 1), world);
+  // Hatch with arrows pointing down
+  box(11, .1, 2.4, s.d0 - 5, .05, .3, mat('#4dffb0', .9), world);
+  for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
+    const a = box(.6, .14, .1, s.d0 - 8 + i * 3 + side * .2, 2.4, 1.6, mat('#4dffb0', 1), world);
+    a.rotation.z = side * .8;
+  }
+  const x = s.d0 + (s.d1 - s.d0) * .6;
+  hazards.push({ d: x, type: 'crate', w: .9, y0: DEEP, y1: DEEP + 1.7, mesh: crate(x, DEEP, 2, -.45), back: crate(x, DEEP, 2, 1.15) });
 }
 function gem(d, y) {
   const m = B.MeshBuilder.CreatePolyhedron('g', { type: 1, size: .22 }, scene);
@@ -280,6 +320,8 @@ const sfx = {
   gem: () => tone(1100, 1600, .07, 'sine', .05),
   launch: () => tone(200, 1100, .35, 'triangle', .13),
   line: () => tone(500, 1400, .25, 'sawtooth', .05),
+  swing: () => tone(420, 160, .14, 'triangle', .08),
+  crash: () => [220, 150, 90].forEach((f, i) => tone(f, 40, .18, 'square', .09, i * .04)),
   power: () => [440, 660, 880].forEach((f, i) => tone(f, f * 1.2, .12, 'triangle', .1, i * .07)),
   hit: () => tone(160, 40, .35, 'sawtooth', .14),
   beat: n => tone(n % 4 ? 110 : 82, 50, .12, 'triangle', .09)
@@ -287,7 +329,7 @@ const sfx = {
 
 let state = 'menu', time = 0, count = 0, collected = 0, shake = 0, beat = 0;
 function reset(r) {
-  Object.assign(r, { d: 0, y: 0, vy: 0, jumps: 0, slide: 0, stun: 0, safe: 0, boost: 0, shield: 0, magnet: 0, slow: 0, boots: 0, line: false, held: null, done: null, seen: null, again: null });
+  Object.assign(r, { d: 0, y: 0, vy: 0, jumps: 0, slide: 0, stun: 0, safe: 0, boost: 0, shield: 0, magnet: 0, slow: 0, boots: 0, line: false, smash: 0, cool: 0, under: null, chosen: new Set(), broke: new Set(), held: null, done: null, seen: null, again: null });
 }
 function orient() {
   world.scaling.x = dir;
@@ -301,7 +343,7 @@ function start() {
   time = 0; count = 3; collected = 0; state = 'count';
   tape = []; ghost = useGhost ? run : null;
   for (const g of [...gems, ...pickups]) { g.taken = false; g.mesh.setEnabled(true); g.mesh.position.set(g.d, g.y ?? .9, 0); }
-  for (const h of hazards) h.gone = false;
+  for (const h of hazards) { h.mesh.setEnabled(true); h.back?.setEnabled(true); }
   $('panel').hidden = true;
 }
 function jump(r) {
@@ -311,7 +353,14 @@ function jump(r) {
 }
 function slide(r) {
   r.slide = .75; if (r.y > .05) r.vy = Math.min(r.vy, -13);
+  const s = shortcuts.find(s => r.d > s.d0 - 11 && r.d < s.d0);
+  if (s && !r.under && r.y > -.1 && r.y < .5) { r.under = s; r.vy = -12; if (r === player) sfx.launch(); }
   if (r === player) sfx.slide();
+}
+function smash(r) {
+  if (r.cool) return;
+  r.smash = .5; r.cool = .65; r.slide = 0;
+  if (r === player) sfx.swing();
 }
 function usePower() {
   const k = player.held;
@@ -328,20 +377,22 @@ function act(a) {
   if (state !== 'race') return;
   if (a === 'jump') jump(player);
   if (a === 'slide') slide(player);
+  if (a === 'smash') smash(player);
   if (a === 'power') usePower();
 }
 addEventListener('keydown', e => {
-  const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', Enter: 'power', e: 'power' }[e.key];
+  const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power' }[e.key];
   if (a && state === 'race') { e.preventDefault(); if (!e.repeat) act(a); }
 });
-for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
+for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['bm', 'smash']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
 let touch = null;
 canvas.addEventListener('pointerdown', e => touch = { x: e.clientX, y: e.clientY, id: e.pointerId });
 addEventListener('pointermove', e => {
   if (!touch || e.pointerId !== touch.id) return;
-  const up = app.classList.contains('turn') ? e.clientX - touch.x : touch.y - e.clientY;
-  if (Math.abs(up) < 28) return;
-  act(up > 0 ? 'jump' : 'slide'); touch = null;
+  const turned = app.classList.contains('turn');
+  const up = turned ? e.clientX - touch.x : touch.y - e.clientY, ahead = turned ? e.clientY - touch.y : e.clientX - touch.x;
+  if (Math.max(Math.abs(up), ahead) < 28) return;
+  act(ahead > Math.abs(up) ? 'smash' : up > 0 ? 'jump' : 'slide'); touch = null;
 });
 addEventListener('pointerup', () => touch = null);
 addEventListener('pointercancel', () => touch = null);
@@ -357,7 +408,7 @@ $('go').onclick = start;
 // Ghost: your fastest run, sampled ten times a second as [distance, height, sliding]
 const TICK = .1;
 let run = null, ghost = null, tape = [], useGhost = false;
-try { run = JSON.parse(localStorage.getItem('ne-ghost-v2')); } catch {}
+try { run = JSON.parse(localStorage.getItem('ne-ghost-v3')); } catch {}
 function record() {
   while (tape.length * TICK <= time) tape.push([Math.round(player.d * 10) / 10, Math.round(player.y * 100) / 100, player.slide > 0 ? 1 : 0]);
 }
@@ -380,24 +431,31 @@ $('vs').onclick = () => {
 // Rival: acts a moment before each hazard, and sometimes slips
 function think(r, speed) {
   if (r.again !== null && r.d >= r.again) { jump(r); r.again = null; }
-  const h = hazards.find(h => h.d > r.d && h !== r.seen && h.d - r.d < speed * .34);
+  const s = shortcuts.find(s => r.d > s.d0 - 7 && r.d < s.d0);
+  if (s && !r.chosen.has(s)) { r.chosen.add(s); if (Math.random() < LEVELS[level].short) slide(r); }
+  const h = hazards.find(h => !r.broke.has(h) && h.d > r.d && h !== r.seen && h.d - r.d < speed * .34 && (r.under ? h.y1 < 0 : h.y1 > 0));
   if (!h) return;
   const low = h.type === 'low' || h.type === 'wall';
   if (!low && h.d - r.d > speed * .2) return;
   r.seen = h;
   if (h.y1 <= r.y + .1 || h.y0 >= r.y + 1.95 || Math.random() < LEVELS[level].miss) return;
-  if (low) jump(r); else slide(r);
+  if (h.type === 'crate') smash(r); else if (low) jump(r); else slide(r);
 }
-const speedOf = (r, pace) => (11 + 4.5 * Math.min(1, r.d / LENGTH)) * pace * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.slow ? .65 : 1) * (r.line ? 1.35 : 1);
+const speedOf = (r, pace) => (11 + 4.5 * Math.min(1, r.d / LENGTH)) * pace * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.slow ? .65 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
 function step(r, dt, pace) {
   const old = r.d;
-  for (const k of ['stun', 'safe', 'slide', 'boost', 'shield', 'magnet', 'slow', 'boots']) r[k] = Math.max(0, r[k] - dt);
+  for (const k of ['stun', 'safe', 'slide', 'boost', 'shield', 'magnet', 'slow', 'boots', 'smash', 'cool']) r[k] = Math.max(0, r[k] - dt);
   r.d += speedOf(r, pace) * dt;
   const before = r.y;
   r.vy -= 28 * dt; r.y += r.vy * dt;
-  let floor = 0;
+  if (r.under && r.d >= r.under.d1) { // the exit throws you back up to the track
+    r.under = null; r.vy = 17; r.jumps = 1;
+    if (r === player) sfx.launch();
+  }
+  let floor = r.under ? DEEP : 0;
   for (const p of platforms) if (r.d > p.d0 && r.d < p.d1 && before >= p.y - .05) floor = p.y;
-  if (r.y <= floor) { r.y = floor; r.vy = 0; r.jumps = 0; }
+  if (r.y <= floor && (floor !== 0 || before >= -.05)) { r.y = floor; r.vy = 0; r.jumps = 0; }
+  if (r.under && r.y > DEEP + 1) { r.y = DEEP + 1; r.vy = Math.min(r.vy, 0); } // tunnel roof
   for (const p of pads) {
     if (p.d >= old - 1 && p.d <= r.d + 1 && r.y - p.y > -.1 && r.y - p.y < 1 && r.vy <= 0) {
       r.vy = 15; r.jumps = 1; r.slide = 0;
@@ -409,7 +467,15 @@ function step(r, dt, pace) {
   if (r === player && r.line && !was) sfx.line();
   const tall = r.slide > 0 ? 1 : 1.95;
   for (const h of hazards) {
-    if (h.d + h.w / 2 + .25 < old || h.d - h.w / 2 - .25 > r.d) continue;
+    if (r.broke.has(h)) continue;
+    const reach = h.type === 'crate' && (r.smash || r.boost) ? 1.3 : 0;
+    if (h.d + h.w / 2 + .25 < old || h.d - h.w / 2 - .25 - reach > r.d) continue;
+    if (reach && r.y < h.y1 && r.y + tall > h.y0) {
+      r.broke.add(h); (r === player ? h.mesh : h.back).setEnabled(false);
+      for (const c of ['#f0a348', '#ffe2a8']) burst(dir * h.d, r.y + 1, c);
+      if (r === player) { collected += 3; shake = .2; sfx.crash(); }
+      continue;
+    }
     if (r.y + tall <= h.y0 || r.y >= h.y1 || r.safe || r.boost) continue;
     r.safe = 1.3;
     if (r.shield) { r.shield = 0; if (r === player) sfx.power(); }
@@ -423,7 +489,7 @@ function step(r, dt, pace) {
 function draw(r, dt) {
   r.root.position.set(dir * r.d, r.y, r.z);
   r.root.rotation.y = dir * Math.PI / 2;
-  const running = state === 'race' && r.done === null, air = r.y > 0 && r.vy !== 0, sliding = r.slide > 0 && !air;
+  const running = state === 'race' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
   if (running) r.phase += dt * speedOf(r, 1) * 1.15;
   const s = running ? Math.sin(r.phase) : 0;
   r.hips.position.y = sliding ? .38 : .98 + (running && !air ? Math.abs(Math.cos(r.phase)) * .09 : 0);
@@ -436,6 +502,7 @@ function draw(r, dt) {
   r.arms.forEach(([shoulder, elbow], i) => {
     shoulder.rotation.x = sliding ? .9 : air ? -1.9 : (i ? -s : s) * .95;
     elbow.rotation.x = running ? -1.4 : -.2;
+    if (r.smash && i) { shoulder.rotation.x = -1.6; elbow.rotation.x = 0; }
   });
   r.root.setEnabled(!(r.stun && Math.floor(r.phase * 2) % 2));
   r.bubble.setEnabled(r.shield > 0 || r.boost > 0);
@@ -448,10 +515,10 @@ function finish() {
   const record_ = !run || player.done < run.time;
   if (record_) {
     run = { time: player.done, tape };
-    try { localStorage.setItem('ne-ghost-v2', JSON.stringify(run)); } catch {}
+    try { localStorage.setItem('ne-ghost-v3', JSON.stringify(run)); } catch {}
     showRival();
   }
-  const won = rival.done === null || player.done <= rival.done, key = 'ne3-best-' + level;
+  const won = rival.done === null || player.done <= rival.done, key = 'ne4-best-' + level;
   let best = null;
   try { best = +localStorage.getItem(key) || null; if (!best || player.done < best) localStorage.setItem(key, best = player.done); } catch {}
   $('msg').innerHTML = `${won ? 'You win!' : 'The rival got there first.'}${record_ ? ' New best run saved.' : ''}<br>Time ${player.done.toFixed(1)}s · ${collected} gems · ${level}${best ? ` · best ${best.toFixed(1)}s` : ''}<br>Wallet ◆ ${profile.wallet}${rank() > before ? ` · New rank: ${RANKS[rank()][1]}!` : ''}`;
@@ -494,7 +561,7 @@ function update(dt) {
       }
     }
     for (const p of pickups) {
-      if (!p.taken && Math.abs(p.d - player.d) < .9 && player.y < 1.6) { p.taken = true; p.mesh.setEnabled(false); player.held = p.kind; sfx.power(); }
+      if (!p.taken && Math.abs(p.d - player.d) < .9 && player.y < 1.6 && player.y > -1) { p.taken = true; p.mesh.setEnabled(false); player.held = p.kind; sfx.power(); }
     }
     if (player.d >= LENGTH) { player.done = time; finish(); }
   }
@@ -506,7 +573,7 @@ function update(dt) {
   cx = dir * (player.d + W * .24);
   if (state === 'shop') cx = 0;
   shake = Math.max(0, shake - dt);
-  lift += (Math.max(0, player.y - 1) * .7 - lift) * Math.min(1, dt * 6);
+  lift += ((player.y < 0 ? player.y * .9 : Math.max(0, player.y - 1) * .7) - lift) * Math.min(1, dt * 6);
   camera.position.set(cx + (Math.random() - .5) * shake, 2.7 + lift + (Math.random() - .5) * shake, -16);
   camera.rotation.set(.085, 0, 0);
   drawTail(dt);
@@ -527,6 +594,8 @@ function update(dt) {
     s.t -= dt; s.v.y -= 14 * dt; s.m.position.addInPlace(s.v.scale(dt));
     if (s.t <= 0) s.m.position.y = -9;
   }
+  const next = shortcuts.find(s => player.d > s.d0 - 30 && player.d < s.d0);
+  $('tip').textContent = state !== 'race' ? '' : player.under ? 'SHORTCUT!' : !next ? '' : next.d0 - player.d < 11 ? 'TAP SLIDE NOW' : 'Shortcut ahead';
   $('time').textContent = time.toFixed(1) + 's';
   $('gems').textContent = '◆ ' + collected;
   $('pos').textContent = (profile.name ? profile.name + ' · ' : '') + (player.d >= rival.d ? '1st' : '2nd');
