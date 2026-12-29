@@ -68,7 +68,7 @@ const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const shortcuts = [{ d0: 170, d1: 235 }, { d0: 465, d1: 530 }], DEEP = -3.6;
 // World: everything on the track is stored by distance d, shown at x = dir * d
 const world = new B.TransformNode('world', scene);
-const hazards = [], platforms = [], gems = [], pickups = [], lines = [], pads = [], finishParts = [];
+const hazards = [], platforms = [], slopes = [], gems = [], pickups = [], lines = [], pads = [], finishParts = [];
 // Raised line to run on
 function rail(d0, d1, y) {
   platforms.push({ d0, d1, y });
@@ -86,6 +86,17 @@ function line(d0, d1, y) {
   const len = d1 - d0, mid = d0 + len / 2;
   box(len, .08, 1.9, mid, y + .02, .2, mat('#ffd84a', .85), world);
   box(len, .2, .08, mid, y, -.8, mat('#ffd84a', 1), world);
+}
+function slope(d0, d1, y0, y1) {
+  slopes.push({ d0, d1, y0, y1 });
+  const len = d1 - d0, angle = Math.atan2(y1 - y0, len), mid = d0 + len / 2;
+  const ramp = box(len, .28, 1.9, mid, (y0 + y1) / 2 - .14, .35, mat('#3f6b91', .38), world);
+  ramp.rotation.z = -angle;
+  box(len, .07, .08, mid, (y0 + y1) / 2 + .02, -.62, mat('#ffb02e', .9), world).rotation.z = -angle;
+  for (let d = d0 + 4; d < d1; d += 6) {
+    const t = (d - d0) / len, y = y0 + (y1 - y0) * t;
+    box(.16, .12, 1.7, d, y + .03, .35, mat('#a9eaff', .45), world).rotation.z = -angle;
+  }
 }
 // Launch pad: throws a runner up to the line above
 function pad(d, y) {
@@ -203,6 +214,11 @@ function buildWorld() {
   box(end + 60, .1, .1, mid, 0, -1.7, mat('#2ee6ff', 1), world);
   for (let d = -30; d < end; d += 4) box(.5, .13, .05, d, -.58, -1.73, mat('#ffb02e', .4), world);
   scenery(end);
+  // Slopes are slower alternate pathways; players can jump off them or use them as safe routes.
+  slope(285, 335, 0, 1.1);
+  slope(610, 675, 0, .85);
+  slope(930, 1000, .2, 1.35);
+  slope(1260, 1325, 0, 1.05);
   seed = 712017690; // the course starts here, so scenery changes never move the obstacles
   let d = 34, since = 0, n = 0, sections = 0, covered = 0; // covered: distance up to which raised lines run overhead
   while (d < COURSE_LENGTH - 30) {
@@ -274,11 +290,12 @@ function buildWorld() {
 }
 // Stack of breakable blocks
 function crate(d, y, count, z) {
-  const tones = ['#d9822b', '#f0a348', '#c46a1c'];
+  const tones = ['#72e7ff', '#b8f7ff', '#5fc4e8'];
   const block = (i, dy, parent) => {
-    const m = box(.9, .84, 1.3, parent ? 0 : d, dy, parent ? 0 : z, mat(tones[i % 3], .45), parent || world);
-    box(.92, .08, 1.32, 0, 0, 0, mat('#ffe2a8', .8), m);
-    box(.08, .84, 1.32, 0, 0, 0, mat('#ffe2a8', .8), m);
+    const m = box(.9, .84, 1.3, parent ? 0 : d, dy, parent ? 0 : z, mat(tones[i % 3], .65, .62), parent || world);
+    box(.92, .08, 1.32, 0, 0, 0, mat('#e9ffff', .95, .8), m);
+    box(.08, .84, 1.32, 0, 0, 0, mat('#e9ffff', .95, .8), m);
+    const crack = box(.035, .5, .035, 0, 0, .67, mat('#ffffff', 1), m); crack.rotation.z = (i % 2 ? -.55 : .55);
     return m;
   };
   const base = block(0, y + .43, null);
@@ -316,7 +333,7 @@ function core(d) {
 }
 function useCore() {
   if (state !== 'race' || !player.cores || rival.slow || rival.done !== null) return;
-  player.cores--; rival.slow = 5;
+  player.cores--; rival.slow = 5 + artifactEffect('chronoLens') * 2;
   burst(dir * rival.d, rival.y + 1.2, '#c45bff');
   tone(900, 120, .7, 'sine', .14); tone(450, 60, .9, 'triangle', .1, .05);
 }
@@ -415,9 +432,26 @@ const ITEMS = {
     ['Toxic', 1800, '#b7ff3c'], ['Nova', 2200, '#ffffff'], ['Void', 2600, '#a24bff'], ['Comet', 3000, '#7dffef'], ['Rosegold', 3400, '#ff9b75'], ['Aurora', 4000, '#7fffd4'], ['Eclipse', 5000, '#7770ff']
   ]
 };
-const RANKS = [[0, 'Rookie'], [500, 'Runner'], [2000, 'Elite'], [5000, 'Legend']];
-const profile = { name: '', wallet: 0, total: 0, owned: [], suit: 'Cyan', helmet: 'Visor', trail: 'None' };
+const RANKS = [
+  [0, 'Rookie'], [500, 'Runner'], [1000, 'Sprinter'], [1800, 'Strider'], [2800, 'Ace'], [4000, 'Elite'],
+  [5500, 'Vanguard'], [7500, 'Comet'], [10000, 'Nova'], [13000, 'Orbit'], [16500, 'Starlord'], [20500, 'Cosmonaut'],
+  [25000, 'Astral'], [30000, 'Nebula'], [36000, 'Supernova'], [43000, 'Eclipse'], [51000, 'Legend'], [60000, 'Mythic'], [75000, 'Revived']
+];
+const DEFAULT_ARTIFACTS = [
+  { id: 'gemAmplifier', name: 'Gem Amplifier', icon: '◆×', max: 3, costs: [12000, 28000, 60000], desc: 'Multiplies gems collected by ×1.5, ×2, then ×3.' },
+  { id: 'jetpack', name: 'Jet Harness', icon: '✦', max: 3, costs: [18000, 36000, 80000], desc: 'Activating the artifact launches an automatic jet boost.' },
+  { id: 'hovercar', name: 'Hovercar Pod', icon: '▰', max: 3, costs: [24000, 50000, 100000], desc: 'Adds automatic cruising speed and collision protection.' },
+  { id: 'helipad', name: 'Helipad Beacon', icon: '✈', max: 3, costs: [20000, 45000, 90000], desc: 'Summons a lift at race start and softens hard landings.' },
+  { id: 'portalCore', name: 'Portal Core', icon: '◉', max: 3, costs: [30000, 70000, 140000], desc: 'Creates a portal to the next race milestone.' },
+  { id: 'glassKata', name: 'Glass-Kata Seal', icon: '✧', max: 3, costs: [15000, 32000, 70000], desc: 'Extends smash reach and rewards glass breaks.' },
+  { id: 'chronoLens', name: 'Chrono Lens', icon: '◌', max: 3, costs: [26000, 56000, 120000], desc: 'Makes Chrono Core slow motion last longer.' },
+  { id: 'slopeGrips', name: 'Slope Grips', icon: '⌁', max: 3, costs: [10000, 22000, 50000], desc: 'Reduces the speed penalty on uphill pathways.' }
+];
+let ARTIFACTS = DEFAULT_ARTIFACTS;
+const profile = { name: '', wallet: 0, total: 0, owned: [], suit: 'Cyan', helmet: 'Visor', trail: 'None', artifacts: {}, equippedArtifacts: [] };
 try { Object.assign(profile, JSON.parse(localStorage.getItem('ne-profile')) || {}); } catch {}
+profile.artifacts = profile.artifacts && typeof profile.artifacts === 'object' ? profile.artifacts : {};
+profile.equippedArtifacts = Array.isArray(profile.equippedArtifacts) ? profile.equippedArtifacts : [];
 const save = () => {
   profile.saved_at = Date.now();
   try { localStorage.setItem('ne-profile', JSON.stringify(profile)); } catch {}
@@ -425,6 +459,21 @@ const save = () => {
 };
 const rank = () => RANKS.reduce((n, [need], i) => profile.total >= need ? i : n, 0);
 const item = (slot, name) => ITEMS[slot].find(i => i[0] === name) || ITEMS[slot][0];
+const artifact = id => ARTIFACTS.find(a => a.id === id);
+const artifactLevel = id => Math.min(artifact(id)?.max || 0, +(profile.artifacts[id] || 0));
+const artifactEquipped = id => profile.equippedArtifacts.includes(id) && artifactLevel(id) > 0;
+const artifactEffect = id => artifactLevel(id);
+window.setArtifactCatalog = rows => {
+  if (!Array.isArray(rows) || !rows.length) return;
+  const catalog = rows.filter(row => row.active !== false).map(row => ({
+    id: row.id, name: row.name, icon: row.icon || '◆', max: Math.max(1, +row.max_level || 1),
+    costs: Array.isArray(row.costs) ? row.costs.map(Number) : [], desc: row.description || ''
+  })).filter(row => row.id && row.costs.length >= row.max);
+  if (!catalog.length) return;
+  ARTIFACTS = catalog;
+  if (typeof renderArtifacts === 'function' && state === 'store') renderArtifacts();
+  if (typeof shop === 'function' && state === 'shop') shop();
+};
 
 const skin = new B.StandardMaterial('skin', scene);
 skin.specularColor = new B.Color3(.4, .4, .4);
@@ -448,6 +497,22 @@ addHead('Crescent', () => [ring(.58, .09, 0, 1.16, 0, mat('#e8f4ff', 1), player.
 const seams = [-.14, .14].map(x => box(.035, .34, .025, x * 1.45, .4, .19, mat('#ffffff', 1), player.torso));
 const armour = [-.34, .34].map(x => ball(.27, x * 1.05, .77, 0, mat('#ffd84a', .6), player.torso));
 const aura = place(B.MeshBuilder.CreateTorus('a', { diameter: 1.4, thickness: .05, tessellation: 32 }, scene), 0, .08, 0, mat('#ffd84a', 1), player.root);
+const rankBadge = joint(-1.45, 2.05, player.root);
+const rankRing = ring(1.05, .065, 0, 0, .08, mat('#ffd84a', 1), rankBadge);
+const rankTexture = new B.DynamicTexture('rank-badge', { width: 512, height: 256 }, scene, true);
+const rankBadgeMaterial = new B.StandardMaterial('rank-badge-material', scene);
+rankBadgeMaterial.diffuseTexture = rankTexture; rankBadgeMaterial.emissiveTexture = rankTexture; rankBadgeMaterial.emissiveColor = new B.Color3(1, 1, 1); rankBadgeMaterial.backFaceCulling = false;
+const rankPlane = B.MeshBuilder.CreatePlane('rank-plane', { width: 1.42, height: .7 }, scene); rankPlane.parent = rankBadge; rankPlane.position.z = -.04; rankPlane.rotation.y = Math.PI; rankPlane.material = rankBadgeMaterial;
+function updateRankDisplay() {
+  const index = rank(), current = RANKS[index], next = RANKS[index + 1];
+  const c = ['#4dffb0', '#2ee6ff', '#a24bff', '#ffd84a', '#ff4ad2'][index % 5];
+  rankRing.material = mat(c, 1);
+  const ctx = rankTexture.getContext(); ctx.clearRect(0, 0, 512, 256); ctx.fillStyle = '#07112ddd'; ctx.fillRect(0, 0, 512, 256);
+  ctx.strokeStyle = c; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 496, 240);
+  ctx.fillStyle = '#eafaff'; ctx.font = 'bold 34px system-ui'; ctx.textAlign = 'center'; ctx.fillText(`RANK ${index + 1}`, 256, 70);
+  ctx.fillStyle = c; ctx.font = 'bold 48px system-ui'; ctx.fillText(current[1].toUpperCase(), 256, 132);
+  ctx.fillStyle = '#a9c8df'; ctx.font = '24px system-ui'; ctx.fillText(next ? `${next[0] - profile.total} gems to ${next[1]}` : 'MAXIMUM RANK', 256, 190); rankTexture.update();
+}
 
 // A dark edge around each runner, and a shadow to plant them on the ground
 for (const r of [player, rival]) {
@@ -468,6 +533,7 @@ function wear(look = profile) {
   seams.forEach(m => m.setEnabled(rank() >= 1));
   armour.forEach(m => m.setEnabled(rank() >= 2));
   aura.setEnabled(rank() >= 3);
+  updateRankDisplay();
 }
 const tail = Array.from({ length: 24 }, () => { const m = box(.2, .2, .08, 0, -9, 0, mat('#ffd84a', 1)); return { m, t: 0 }; });
 let nextTail = 0, tailClock = 0;
@@ -506,6 +572,9 @@ function shop(note = '') {
   }
   const r = rank(), next = RANKS[r + 1];
   $('rank').textContent = `${RANKS[r][1]} · ◆ ${profile.wallet}` + (next ? ` · ${next[0] - profile.total} more to ${next[1]}` : '');
+  const equipped = $('equipped-artifacts'); equipped.replaceChildren();
+  if (!profile.equippedArtifacts.length) { const empty = document.createElement('span'); empty.className = 'artifact-chip'; empty.textContent = 'No artifacts equipped'; equipped.append(empty); }
+  profile.equippedArtifacts.forEach(id => { const a = artifact(id); if (!a) return; const chip = document.createElement('span'); chip.className = 'artifact-chip'; chip.textContent = `${a.icon} ${a.name} Lv.${artifactLevel(id)}`; equipped.append(chip); });
   $('note').textContent = note;
 }
 function pick(slot, name, price, mine) {
@@ -520,10 +589,36 @@ function pick(slot, name, price, mine) {
   }
   trying = null; profile[slot] = name; save(); wear(); shop();
 }
+function renderArtifacts() {
+  const list = $('artifact-list'); if (!list) return;
+  list.replaceChildren();
+  for (const a of ARTIFACTS) {
+    const level = artifactLevel(a.id), equipped = artifactEquipped(a.id), card = document.createElement('article');
+    card.className = 'artifact-card';
+    const nextCost = level < a.max ? a.costs[level] : 0;
+    card.innerHTML = `<span class="artifact-icon">${a.icon}</span><h3>${a.name} · Lv.${level}/${a.max}</h3><p>${a.desc}</p><small>${equipped ? 'EQUIPPED' : level ? 'OWNED' : 'NOT ACQUIRED'}</small>`;
+    const button = document.createElement('button');
+    button.className = equipped ? 'equipped' : '';
+    button.textContent = level < a.max ? `Upgrade ◆${nextCost}` : equipped ? 'Unequip' : 'Equip';
+    button.onclick = () => {
+      if (level < a.max) {
+        if (profile.wallet < nextCost) { renderArtifacts(); $('note').textContent = `Need ${nextCost - profile.wallet} more gems for ${a.name}.`; return; }
+        profile.wallet -= nextCost; profile.artifacts[a.id] = level + 1;
+        if (!profile.equippedArtifacts.includes(a.id)) profile.equippedArtifacts.push(a.id);
+        sfx.power(); save(); renderArtifacts(); return;
+      }
+      profile.equippedArtifacts = equipped ? profile.equippedArtifacts.filter(id => id !== a.id) : [...profile.equippedArtifacts, a.id];
+      save(); renderArtifacts();
+    };
+    card.append(button); list.append(card);
+  }
+}
 $('open').onclick = () => {
   state = 'shop'; app.classList.add('shopping'); reset(player); reset(rival); trying = null;
-  $('panel').hidden = true; $('shop').hidden = false; $('name').value = profile.name; shop();
+  $('panel').hidden = true; $('store').hidden = true; $('shop').hidden = false; $('name').value = profile.name; shop();
 };
+$('openStore').onclick = () => { state = 'store'; app.classList.add('shopping'); $('panel').hidden = true; $('shop').hidden = true; $('store').hidden = false; renderArtifacts(); };
+$('closeStore').onclick = () => { state = 'menu'; app.classList.remove('shopping'); $('store').hidden = true; $('panel').hidden = false; };
 $('done').onclick = () => {
   state = 'menu'; app.classList.remove('shopping'); trying = null; wear();
   $('shop').hidden = true; $('panel').hidden = false;
@@ -723,19 +818,31 @@ function usePower() {
   if (k === 'boots') player.boots = 8;
   sfx.power();
 }
+function useArtifact() {
+  if (state !== 'race') return;
+  if (artifactEquipped('portalCore')) {
+    const step = raceLength >= 1000 ? 1000 : 100;
+    player.d = Math.min(raceLength - 24, Math.ceil((player.d + 1) / step) * step);
+    player.safe = 1.2; burst(dir * player.d, player.y + 1, '#c45bff'); sfx.launch(); return;
+  }
+  if (artifactEquipped('jetpack')) { player.boost = 4 + artifactEffect('jetpack'); player.vy = 8; sfx.launch(); return; }
+  if (artifactEquipped('helipad')) { player.vy = 14; player.jumps = 1; sfx.launch(); return; }
+  if (artifactEquipped('hovercar')) { player.boost = 5; player.shield = 3; sfx.power(); }
+}
 function act(a) {
   if (state !== 'race') return;
   if (a === 'jump') jump(player);
   if (a === 'slide') slide(player);
   if (a === 'smash') smash(player);
   if (a === 'power') usePower();
+  if (a === 'artifact') useArtifact();
   if (a === 'core') useCore();
 }
 addEventListener('keydown', e => {
-  const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power', q: 'core', Shift: 'core' }[e.key];
+  const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power', r: 'artifact', q: 'core', Shift: 'core' }[e.key];
   if (a && state === 'race') { e.preventDefault(); if (!e.repeat) act(a); }
 });
-for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['bm', 'smash'], ['bc', 'core']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
+for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['ba', 'artifact'], ['bm', 'smash'], ['bc', 'core']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
 let touch = null;
 canvas.addEventListener('pointerdown', e => touch = { x: e.clientX, y: e.clientY, id: e.pointerId });
 addEventListener('pointermove', e => {
@@ -807,7 +914,18 @@ function useBotPower(r) {
   if (k === 'magnet') r.magnet = 7;
   if (k === 'boots') r.boots = 8;
 }
-const speedOf = (r, pace) => (11 + 4.5 * Math.min(1, r.d / raceLength)) * pace * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
+function groundAt(r) {
+  let floor = r.under ? DEEP : 0;
+  for (const s of slopes) if (!r.under && r.d > s.d0 && r.d < s.d1) { const t = (r.d - s.d0) / (s.d1 - s.d0); floor = s.y0 + (s.y1 - s.y0) * t; }
+  for (const p of platforms) if (r.d > p.d0 && r.d < p.d1 && r.y >= p.y - .05) floor = p.y;
+  return floor;
+}
+const speedOf = (r, pace) => {
+  const onSlope = !r.under && slopes.some(s => r.d > s.d0 && r.d < s.d1); r.onSlope = onSlope;
+  const slopeFactor = onSlope ? (artifactEquipped('slopeGrips') ? 1 - .04 * artifactEffect('slopeGrips') : .72) : 1;
+  const vehicleFactor = artifactEquipped('hovercar') ? 1 + .08 * artifactEffect('hovercar') : 1;
+  return (11 + 4.5 * Math.min(1, r.d / raceLength)) * pace * slopeFactor * vehicleFactor * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
+};
 function step(r, dt, pace) {
   const old = r.d;
   for (const k of ['stun', 'safe', 'slide', 'boost', 'shield', 'magnet', 'boots', 'smash', 'cool']) r[k] = Math.max(0, r[k] - dt);
@@ -818,8 +936,7 @@ function step(r, dt, pace) {
     r.under = null; r.vy = 17; r.jumps = 1;
     if (r === player) sfx.launch();
   }
-  let floor = r.under ? DEEP : 0;
-  for (const p of platforms) if (r.d > p.d0 && r.d < p.d1 && before >= p.y - .05) floor = p.y;
+  const floor = groundAt(r);
   if (r.y <= floor && (floor !== 0 || before >= -.05)) { r.y = floor; r.vy = 0; r.jumps = 0; }
   if (r.under && r.y > DEEP + 1) { r.y = DEEP + 1; r.vy = Math.min(r.vy, 0); } // tunnel roof
   for (const p of pads) {
@@ -834,12 +951,12 @@ function step(r, dt, pace) {
   const tall = r.slide > 0 ? 1 : 1.95;
   for (const h of hazards) {
     if (!h.active || r.broke.has(h)) continue;
-    const reach = h.type === 'crate' && (r.smash || r.boost) ? 1.3 : 0;
+    const reach = h.type === 'crate' && (r.smash || r.boost) ? 1.3 + (r === player ? artifactEffect('glassKata') * .35 : 0) : 0;
     if (h.d + h.w / 2 + .25 < old || h.d - h.w / 2 - .25 - reach > r.d) continue;
     if (reach && r.y < h.y1 && r.y + tall > h.y0) {
       r.broke.add(h); (r === player ? h.mesh : h.back).setEnabled(false);
-      for (const c of ['#f0a348', '#ffe2a8']) burst(dir * h.d, r.y + 1, c);
-      if (r === player) { collected += 3; shake = .2; sfx.crash(); }
+      for (const c of ['#72e7ff', '#e9ffff']) burst(dir * h.d, r.y + 1, c);
+      if (r === player) { collected += 3 + artifactEffect('glassKata') * 2; shake = .2; sfx.crash(); }
       continue;
     }
     if (r.y + tall <= h.y0 || r.y >= h.y1 || r.safe || r.boost) continue;
@@ -855,28 +972,33 @@ function step(r, dt, pace) {
 function draw(r, dt) {
   r.root.position.set(dir * r.d, r.y, r.z);
   r.root.rotation.y = dir * (Math.PI / 2 + .34); // turned a little toward us
-  const running = state === 'race' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
+  const running = state === 'race' && r.done === null, staging = state === 'count' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
   if (running) r.phase += dt * speedOf(r, 1) * 1.15 * (r.slow ? SLOW : 1);
   const s = running ? Math.sin(r.phase) : 0;
   const thrust = air || r.boost > 0;
   r.flames.forEach((f, i) => { f.setEnabled(thrust); f.scaling.y = (r.boost ? 1.5 : 1) * (.8 + Math.sin(clock * 37 + i * 2) * .2); });
-  r.hips.position.y = sliding ? .38 : .98 + (running && !air ? Math.abs(Math.cos(r.phase)) * .09 : 0);
-  r.torso.rotation.x = sliding ? -1.15 : r.stun ? -.35 : running ? .28 : .05;
+  r.hips.position.y = sliding ? .38 : staging ? .82 : .98 + (running && !air ? Math.abs(Math.cos(r.phase)) * .09 : 0);
+  r.torso.rotation.x = sliding ? -1.15 : staging ? -.52 : r.stun ? -.35 : running ? .28 : .05;
   r.legs.forEach(([hip, knee], i) => {
     const w = i ? -s : s;
-    hip.rotation.x = sliding ? -1.45 + i * .25 : air ? (i ? .35 : -1.1) : -w * .85;
-    knee.rotation.x = sliding ? i * .9 : air ? 1.3 : running ? .25 + Math.max(0, i ? Math.cos(r.phase) : -Math.cos(r.phase)) * 1.5 : 0;
+    hip.rotation.x = sliding ? -1.45 + i * .25 : staging ? (i ? -.95 : .42) : air ? (i ? .35 : -1.1) : -w * .85;
+    knee.rotation.x = sliding ? i * .9 : staging ? (i ? .55 : .22) : air ? 1.3 : running ? .25 + Math.max(0, i ? Math.cos(r.phase) : -Math.cos(r.phase)) * 1.5 : 0;
   });
+  if (r.smash) {
+    const kick = Math.sin((.5 - r.smash) * Math.PI * 2) * .8;
+    r.legs[0][0].rotation.x = -1.55 - kick; r.legs[0][1].rotation.x = .35;
+    r.legs[1][0].rotation.x = .65; r.legs[1][1].rotation.x = -.35;
+  }
   r.arms.forEach(([shoulder, elbow], i) => {
-    shoulder.rotation.x = sliding ? .9 : air ? -1.9 : (i ? -s : s) * .95;
-    elbow.rotation.x = running ? -1.4 : -.2;
+    shoulder.rotation.x = sliding ? .9 : staging ? (i ? -1.18 : -.92) : air ? -1.9 : (i ? -s : s) * .95;
+    elbow.rotation.x = staging ? .55 : running ? -1.4 : -.2;
     if (r.smash && i) { shoulder.rotation.x = -1.6; elbow.rotation.x = 0; }
+    if (r.smash && !i) { shoulder.rotation.x = .85; elbow.rotation.x = -1.25; }
   });
   r.root.setEnabled(!(r.stun && Math.floor(r.phase * 2) % 2));
   r.bubble.setEnabled(r.shield > 0 || r.boost > 0 || r.slow > 0);
   r.bubble.material = mat(r.slow ? '#c45bff' : r.boost ? '#ffd84a' : '#4aa8ff', .8, r.slow ? .3 : .22);
-  let ground = r.under ? DEEP : 0;
-  for (const p of platforms) if (r.d > p.d0 && r.d < p.d1 && r.y >= p.y - .05) ground = p.y;
+  const ground = groundAt(r);
   r.shadow.position.set(dir * r.d, ground + .03, r.z);
   r.shadow.scaling.x = Math.max(.35, 1 - (r.y - ground) * .22);
   r.shadow.visibility = r.root.scaling.x;
@@ -936,7 +1058,9 @@ function update(dt) {
       const dd = g.mesh.position.x - player.d, dy = g.mesh.position.y - (player.y + 1);
       if (player.magnet && Math.abs(dd) < 7) { g.mesh.position.x -= dd * Math.min(1, dt * 12); g.mesh.position.y -= dy * Math.min(1, dt * 12); }
       if (Math.abs(dd) < .8 && Math.abs(dy) < (player.slide ? .7 : 1.1)) {
-        g.taken = true; g.mesh.setEnabled(false); collected++; sfx.gem(); burst(dir * player.d, g.mesh.position.y, '#4dffb0');
+        g.taken = true; g.mesh.setEnabled(false);
+        const gemLevel = artifactEffect('gemAmplifier'), multiplier = gemLevel ? [1.5, 2, 3][gemLevel - 1] : 1;
+        collected += Math.ceil(multiplier); sfx.gem(); burst(dir * player.d, g.mesh.position.y, '#4dffb0');
       }
     }
     for (const p of pickups) {
@@ -954,13 +1078,13 @@ function update(dt) {
   draw(player, dt); draw(rival, dt);
   // Keep the runner near the trailing edge so there is room to see what is coming
   cx = dir * (player.d + W * .24);
-  if (state === 'shop') cx = 0;
+  if (state === 'shop' || state === 'store') cx = 0;
   shake = Math.max(0, shake - dt);
   lift += ((player.y < 0 ? player.y * .9 : Math.max(0, player.y - 1) * .7) - lift) * Math.min(1, dt * 6);
   camera.position.set(cx + (Math.random() - .5) * shake, 3.15 + lift + (Math.random() - .5) * shake, -16);
   camera.rotation.set(.112, 0, 0);
   drawTail(dt);
-  const shopping = state === 'shop';
+  const shopping = state === 'shop' || state === 'store';
   rival.root.scaling.setAll(shopping ? 0 : 1);
   if (shopping) {
     camera.position.set(1.5, 1.9, -7); camera.rotation.set(.1, 0, 0);
@@ -989,6 +1113,9 @@ function update(dt) {
   $('bc').textContent = slowing ? `SLOW ${Math.ceil(rival.slow)}` : `SLOW ×${player.cores}`;
   $('bp').disabled = !player.held;
   $('bp').textContent = player.held ? player.held.toUpperCase() : 'POWER';
+  const artifactReady = artifactEquipped('portalCore') || artifactEquipped('jetpack') || artifactEquipped('helipad') || artifactEquipped('hovercar');
+  $('ba').disabled = !artifactReady;
+  $('ba').textContent = artifactEquipped('portalCore') ? `PORTAL Lv.${artifactLevel('portalCore')}` : 'ARTIFACT';
   for (const [id, r] of [['me', player], ['foe', rival]]) {
     const pct = Math.min(100, r.d / raceLength * 100) + '%';
     $(id).style.right = dir < 0 ? pct : 'auto'; $(id).style.left = dir < 0 ? 'auto' : pct;

@@ -20,4 +20,13 @@ Races are generated on a 1600-unit master course and each start selects a 720, 9
 1500-unit finish. The selected finish is reflected in the progress bar, bot pacing, replay, and
 finish logic.
 
+The Runner Lab now includes 19 gem ranks, a 3D rank badge, 30 additional cosmetic unlocks, and
+an Artifact Forge. Run the updated `supabase/schema.sql` migration before using cloud profiles
+with artifacts; it adds `artifacts`, `equipped_artifacts`, and the dynamic `artifact_catalog` table.
+
+Artifact prices are loaded from `artifact_catalog` at startup and refreshed through Realtime.
+An admin can edit the `costs` integer array in Supabase, for example `{15000,35000,90000}`;
+the store will use the new prices without a Vercel redeploy. The array length must match
+`max_level`.
+
 `game.js` holds the game and `cloud.js` the online saving. Change the cache name in `sw.js` after every update.

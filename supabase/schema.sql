@@ -8,10 +8,14 @@ create table if not exists public.profiles (
   suit text not null default 'Cyan' check (char_length(suit) <= 20),
   helmet text not null default 'Visor' check (char_length(helmet) <= 20),
   trail text not null default 'None' check (char_length(trail) <= 20),
+  artifacts jsonb not null default '{}' check (pg_column_size(artifacts) <= 5000),
+  equipped_artifacts text[] not null default '{}' check (cardinality(equipped_artifacts) <= 20),
   best jsonb not null default '{}' check (pg_column_size(best) <= 500),
   saved_at bigint not null default 0,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists artifacts jsonb not null default '{}' check (pg_column_size(artifacts) <= 5000);
+alter table public.profiles add column if not exists equipped_artifacts text[] not null default '{}' check (cardinality(equipped_artifacts) <= 20);
 
 -- Each player can only see and change their own row
 alter table public.profiles enable row level security;
@@ -38,6 +42,40 @@ create policy "admin update profiles" on public.profiles for update to authentic
 
 revoke all on public.profiles from anon, authenticated;
 grant select, insert, update on public.profiles to authenticated;
+
+-- Dynamic artifact catalog. Admins can change costs without redeploying the game.
+create table if not exists public.artifact_catalog (
+  id text primary key check (id ~ '^[a-z][a-zA-Z0-9]*$'),
+  name text not null check (char_length(name) <= 40),
+  icon text not null default '◆' check (char_length(icon) <= 4),
+  max_level int not null default 3 check (max_level between 1 and 10),
+  costs int[] not null check (cardinality(costs) = max_level and array_position(costs, null) is null),
+  description text not null default '' check (char_length(description) <= 180),
+  sort_order int not null default 0,
+  active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+alter table public.artifact_catalog enable row level security;
+drop policy if exists "read active artifact catalog" on public.artifact_catalog;
+drop policy if exists "admin manage artifact catalog" on public.artifact_catalog;
+create policy "read active artifact catalog" on public.artifact_catalog for select to authenticated
+  using (active = true or (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+create policy "admin manage artifact catalog" on public.artifact_catalog for all to authenticated
+  using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+  with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+grant select on public.artifact_catalog to authenticated;
+
+-- Initial values are inserted only when an artifact is new; later SQL runs preserve admin edits.
+insert into public.artifact_catalog (id, name, icon, max_level, costs, description, sort_order) values
+  ('gemAmplifier', 'Gem Amplifier', '◆×', 3, '{12000,28000,60000}', 'Multiplies gems collected by ×1.5, ×2, then ×3.', 10),
+  ('jetpack', 'Jet Harness', '✦', 3, '{18000,36000,80000}', 'Activating the artifact launches an automatic jet boost.', 20),
+  ('hovercar', 'Hovercar Pod', '▰', 3, '{24000,50000,100000}', 'Adds automatic cruising speed and collision protection.', 30),
+  ('helipad', 'Helipad Beacon', '✈', 3, '{20000,45000,90000}', 'Summons a lift at race start and softens hard landings.', 40),
+  ('portalCore', 'Portal Core', '◉', 3, '{30000,70000,140000}', 'Creates a portal to the next race milestone.', 50),
+  ('glassKata', 'Glass-Kata Seal', '✧', 3, '{15000,32000,70000}', 'Extends smash reach and rewards glass breaks.', 60),
+  ('chronoLens', 'Chrono Lens', '◌', 3, '{26000,56000,120000}', 'Makes Chrono Core slow motion last longer.', 70),
+  ('slopeGrips', 'Slope Grips', '⌁', 3, '{10000,22000,50000}', 'Reduces the speed penalty on uphill pathways.', 80)
+on conflict (id) do nothing;
 
 -- Approved records are the safe public source for the Revived Players mode.
 create table if not exists public.revived_records (
@@ -69,5 +107,8 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'revived_records') then
     alter publication supabase_realtime add table public.revived_records;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'artifact_catalog') then
+    alter publication supabase_realtime add table public.artifact_catalog;
   end if;
 end $$;

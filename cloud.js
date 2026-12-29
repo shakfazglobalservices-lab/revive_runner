@@ -3,12 +3,12 @@
 (() => {
   const URL_ = 'https://nkjtvkhbcgshvbeiotiq.supabase.co';
   const KEY = 'sb_publishable_fLjPOW81FIis_9BgLsa0Cw_-zcrlwdy';
-  const FIELDS = ['name', 'wallet', 'total', 'owned', 'suit', 'helmet', 'trail'];
+  const FIELDS = ['name', 'wallet', 'total', 'owned', 'suit', 'helmet', 'trail', 'artifacts'];
   const label = document.getElementById('cloud');
   const say = text => { label.textContent = text; };
   if (!window.supabase) return say('Saved on this device only');
   const db = window.supabase.createClient(URL_, KEY);
-  let uid = null, ready = false, busy = false, timer = 0, channel = null;
+  let uid = null, ready = false, busy = false, timer = 0, channel = null, catalogChannel = null;
 
   const read = key => { try { return +localStorage.getItem(key) || 0; } catch { return 0; } };
   const bests = () => Object.fromEntries(Object.keys(LEVELS).map(l => [l, read('ne4-best-' + l)]).filter(e => e[1]));
@@ -29,7 +29,9 @@
       if (LEVELS[level] && time > 0 && (!mine || time < mine)) try { localStorage.setItem('ne4-best-' + level, time); } catch {}
     }
     if (!force && row.saved_at <= (profile.saved_at || 0)) return;
-    for (const f of FIELDS) profile[f] = row[f];
+    for (const f of FIELDS) if (row[f] !== undefined && row[f] !== null) profile[f] = row[f];
+    profile.artifacts = profile.artifacts && typeof profile.artifacts === 'object' ? profile.artifacts : {};
+    profile.equippedArtifacts = Array.isArray(row.equipped_artifacts) ? row.equipped_artifacts : [];
     profile.saved_at = row.saved_at;
     try { localStorage.setItem('ne-profile', JSON.stringify(profile)); } catch {}
     document.getElementById('name').value = profile.name;
@@ -51,9 +53,23 @@
       });
   }
 
+  async function loadCatalog() {
+    const { data, error } = await db.from('artifact_catalog').select('*').eq('active', true).order('sort_order', { ascending: true });
+    if (!error && data?.length) window.setArtifactCatalog?.(data);
+  }
+  function subscribeCatalog() {
+    if (catalogChannel) return;
+    catalogChannel = db.channel('artifact-catalog')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'artifact_catalog' }, () => loadCatalog())
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { catalogChannel = null; setTimeout(subscribeCatalog, 3000); }
+      });
+  }
+
   async function push() {
     const row = { id: uid, best: bests(), saved_at: profile.saved_at || Date.now() };
     for (const f of FIELDS) row[f] = profile[f];
+    row.equipped_artifacts = profile.equippedArtifacts || [];
     const { error } = await db.from('profiles').upsert(row);
     error ? fail(error) : done();
   }
@@ -71,6 +87,8 @@
         session = data.session;
       }
       uid = session.user.id;
+      await loadCatalog();
+      subscribeCatalog();
       const { data: row, error } = await db.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (error) throw error;
       if (row) merge(row);
