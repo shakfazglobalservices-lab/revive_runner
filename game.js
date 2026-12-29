@@ -65,9 +65,12 @@ const hazards = [], platforms = [], gems = [], pickups = [], lines = [], pads = 
 function rail(d0, d1, y) {
   platforms.push({ d0, d1, y });
   const len = d1 - d0, mid = d0 + len / 2;
-  box(len, .16, 1.9, mid, y - .1, .35, mat('#2b3d80', .4), world);
-  box(len, .07, .08, mid, y, -.64, mat('#4dffb0', 1), world);
-  for (let x = d0 + 1; x < d1; x += 8) box(.1, y, .1, x, y / 2, 1.3, mat('#2b3d80', .5), world);
+  box(len, .34, 1.9, mid, y - .18, .35, mat('#46557a', .22), world);
+  box(len, .07, .08, mid, y, -.62, mat('#4dffb0', 1), world);
+  box(len - .5, .1, 1.7, mid, y - .39, .35, mat('#232c48', .25), world);
+  for (const x of [d0 + .12, d1 - .12]) box(.3, .46, 2, x, y - .23, .35, mat('#ffb02e', .5), world);
+  for (let x = d0 + 2; x < d1 - 1; x += 3) box(.14, .16, .05, x, y - .2, -.62, mat('#aeb9dc', .35), world);
+  for (let x = d0 + 1; x < d1; x += 8) box(.24, y - .4, .24, x, (y - .4) / 2, 1.3, mat('#46557a', .22), world);
 }
 // Yellow line: run on it to go faster
 function line(d0, d1, y) {
@@ -97,6 +100,36 @@ function windows(colour) {
   return m;
 }
 // City behind the track and the structure holding it up. Everything here is fixed, so it is merged to stay fast
+// Faceted rock ranges with pale peaks
+function mountains(end, keep) {
+  const stone = gloss('stone', '#ffffff', .1, .08);
+  stone.emissiveColor = new B.Color3(.035, .03, .09);
+  const low = B.Color3.FromHexString('#2b2c5e'), mid = B.Color3.FromHexString('#4a5594'), peak = B.Color3.FromHexString('#c9d6ff');
+  const jit = (x, y, z, k) => (Math.abs(Math.sin(x * 12.9 + y * 78.2 + z * 37.7 + k) * 43758.5) % 1) - .5;
+  [[27, 1.6, 3, 7], [43, 3.5, 5, 10]].forEach(([z, min, range, gap], layer) => {
+    for (let d = -60, n = 0; d < end + 70; d += gap + rnd() * 4, n++) {
+      const top = min + rnd() * range - 2, H = top + 9, W = 8 + rnd() * 7 + layer * 4;
+      const m = B.MeshBuilder.CreateCylinder('mt', { height: H, diameterBottom: W, diameterTop: 0, tessellation: 7, subdivisions: 6 }, scene);
+      const p = m.getVerticesData('position');
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i], y = p[i + 1], q = p[i + 2], r = Math.hypot(x, q);
+        if (r < .01) continue;
+        const k = 1 + jit(Math.round(x * 100), Math.round(y * 100), Math.round(q * 100), n) * .55;
+        p[i] = x * k; p[i + 2] = q * k; p[i + 1] = y + jit(Math.round(q * 100), Math.round(x * 100), Math.round(y * 100), n) * H * .07;
+      }
+      m.updateVerticesData('position', p);
+      m.convertToFlatShadedMesh();
+      const v = m.getVerticesData('position'), colours = [];
+      for (let i = 0; i < v.length; i += 9) {
+        const h = (v[i + 1] + v[i + 4] + v[i + 7]) / 3 / H + .5, c = h > .82 ? peak : h > .6 ? mid : low;
+        for (let j = 0; j < 3; j++) colours.push(c.r, c.g, c.b, 1);
+      }
+      m.setVerticesData('color', colours);
+      m.position.set(d, H / 2 - 9, z + rnd() * 3); m.material = stone; m.parent = world;
+      keep(m);
+    }
+  });
+}
 function scenery(end) {
   seed = 2077;
   const parts = new Map(); // one bucket per material and stretch of track
@@ -106,10 +139,10 @@ function scenery(end) {
     parts.get(key).push(mesh);
     return mesh;
   };
-  const skins = ['#3fbfff', '#b36bff', '#4dffc8'].map(windows);
+  const skins = ['#2f8fc4', '#8a52c4', '#36b893'].map(windows);
   const hull = mat('#202a5e', .3), steel = mat('#3a4785', .25);
   const neon = [mat('#2ee6ff', .95), mat('#a24bff', .95), mat('#ff4ad2', .95)];
-  [[10, -.4, 2.4, 8], [20, .4, 3.8, 10], [34, 1, 5.5, 13]].forEach(([z, low, range, gap], layer) => {
+  [[10, -.6, 2, 9], [19, 0, 2.8, 14]].forEach(([z, low, range, gap], layer) => {
     for (let d = -40; d < end + 40; d += gap + rnd() * 4) {
       const h = low + rnd() * range, w = 2 + rnd() * 2.4, kind = Math.floor(rnd() * 4), base = -7, tall = h - base;
       const skin = skins[Math.floor(rnd() * 3)], glow = neon[Math.floor(rnd() * 3)], zz = z + rnd() * 3;
@@ -132,14 +165,24 @@ function scenery(end) {
     keep(orb(.17, d, .74, 3.15, neon[1], world, 6));
   }
   const bar = tube(end + 60, .09, end / 2 - 20, .6, 3.15, steel, world, 6); bar.rotation.z = Math.PI / 2;
-  for (let d = -24; d < end; d += 12) {
-    if (shortcuts.some(s => d > s.d0 - 8 && d < s.d1 + 8)) continue;
-    for (const side of [-1, 1]) { const strut = box(.16, 3.2, .16, d + side * 1.1, -2.2, 1.2, steel, world); strut.rotation.z = side * .7; keep(strut); }
-    keep(tube(.8, 1, d, -3.6, 1.2, hull, world, 12, .6));
-    keep(tube(.7, .1, d, -4.35, 1.2, neon[0], world, 10, .55));
+  mountains(end, keep);
+  // The track is the top of a solid armoured wall. It opens where a shortcut tunnel runs
+  const plate = mat('#3b4a70', .2), edge = mat('#66779f', .25), seam = mat('#121830', .3), bolt = mat('#c3cde8', .3), amber = mat('#ffb02e', .55);
+  for (let d = -30, n = 0; d < end; d += 4, n++) {
+    const open = shortcuts.some(s => d > s.d0 - 5 && d < s.d1 + 6), top = open ? DEEP - .35 : -1;
+    keep(box(4, 8, .5, d, top - 4, -1.15, seam, world));
+    for (let row = 0; row < 2; row++) {
+      const y = top - .72 - row * 1.34;
+      keep(box(3.78, 1.22, .2, d, y, -1.46, plate, world));
+      keep(box(3.78, .09, .06, d, y + .57, -1.58, edge, world));
+      for (const x of [-1.66, 1.66]) for (const dy of [-.36, .36]) keep(orb(.13, d + x, y + dy, -1.57, bolt, world, 4));
+      if ((n + row) % 3 === 0) for (let k = 0; k < 4; k++) keep(box(1.7, .07, .05, d, y - .3 + k * .2, -1.58, seam, world));
+      if ((n + row) % 3 === 1) for (let k = -1; k <= 1; k++) { const c = box(.16, .7, .05, d + k * .55, y, -1.58, amber, world); c.rotation.z = -.6; keep(c); }
+    }
+    if (!open && n % 3 === 0) keep(box(.55, 8, .5, d + 2, -5, -1.6, edge, world));
   }
   for (const list of parts.values()) {
-    const parent = list[0].parent, m = list[0].material;
+    const parent = list[0].parent || world, m = list[0].material;
     list.forEach(x => x.parent = null); // world sits at the origin, so positions stay the same
     const one = list.length > 1 ? B.Mesh.MergeMeshes(list, true, true) : list[0];
     one.material = m; one.parent = parent; one.isPickable = false;
@@ -148,9 +191,9 @@ function scenery(end) {
 function buildWorld() {
   seed = 626;
   const end = LENGTH + 40, mid = end / 2 - 20;
-  box(end + 60, 1, 5, mid, -.5, .8, mat('#151f45'), world);
+  box(end + 60, 1, 5, mid, -.5, .8, mat('#2b3658', .22), world);
   box(end + 60, .1, .1, mid, 0, -1.7, mat('#2ee6ff', 1), world);
-  for (let d = -30; d < end; d += 4) box(.15, .7, .05, d, -.6, -1.73, mat('#a24bff', .8), world);
+  for (let d = -30; d < end; d += 4) box(.5, .13, .05, d, -.58, -1.73, mat('#ffb02e', .4), world);
   scenery(end);
   seed = 712017690; // the course starts here, so scenery changes never move the obstacles
   let d = 34, since = 0, n = 0, sections = 0, covered = 0; // covered: distance up to which raised lines run overhead
@@ -194,7 +237,7 @@ function buildWorld() {
     if (!under) for (let i = -2; i <= 2; i++) gem(d + i * 1.1, type === 'high' ? .5 : 2.6 - i * i * .28);
     const gap = 13.5 + rnd() * 3;
     if (!under && since === 2) line(d + 2, d + gap - 7, 0);
-    if (++n % 4 === 2) pickup(d + 4, ['boost', 'boots', 'shield', 'boots', 'magnet', 'slow'][Math.floor(n / 4) % 6]);
+    if (++n % 4 === 2) pickup(d + 4, ['boost', 'boots', 'shield', 'boots', 'magnet', 'boost'][Math.floor(n / 4) % 6]);
     d += gap;
   }
   // Keep the landing spot after each raised line clear, so dropping off is always fair
@@ -211,6 +254,12 @@ function buildWorld() {
     tunnel(s);
   }
   hazards.sort((a, b) => a.d - b.d); // the rival reads them in order
+  // Chrono Cores sit midway between two obstacles, away from the shortcuts
+  for (const want of [90, 330, 580]) {
+    const spots = hazards.slice(1).map((h, i) => (h.d + hazards[i].d) / 2)
+      .filter(d => !shortcuts.some(s => d > s.d0 - 14 && d < s.d1 + 8) && !platforms.some(p => d > p.d0 - 4 && d < p.d1 + 4) && !cores.some(c => Math.abs(c.d - d) < 110) && !pickups.some(p => Math.abs(p.d - d) < 3));
+    core(spots.sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]);
+  }
   for (const z of [-1.6, 2.4]) box(.4, 6, .4, LENGTH, 3, z, mat('#ffd84a', .9), world);
   box(.6, .7, 4.4, LENGTH, 6, .4, mat('#ffd84a', .9), world);
 }
@@ -247,7 +296,21 @@ function gem(d, y) {
   place(m, d, y, 0, mat('#4dffb0', .85), world);
   gems.push({ d, y, mesh: m });
 }
-const POWERS = { shield: '#4aa8ff', boost: '#ffd84a', magnet: '#ff4ad2', slow: '#b9ff4a', boots: '#ff8a1f' };
+const POWERS = { shield: '#4aa8ff', boost: '#ffd84a', magnet: '#ff4ad2', boots: '#ff8a1f' };
+const SLOW = .5, cores = [];
+function core(d) {
+  const root = joint(d, 1.15, world);
+  const gem_ = place(B.MeshBuilder.CreatePolyhedron('core', { type: 1, size: .27 }, scene), 0, 0, 0, mat('#d9a6ff', 1), root);
+  gem_.scaling.y = 1.5;
+  const rings = [0, 1].map(i => ring(1.05, .065, 0, 0, 0, mat(i ? '#ffffff' : '#c45bff', 1), root));
+  cores.push({ d, mesh: root, rings });
+}
+function useCore() {
+  if (state !== 'race' || !player.cores || rival.slow || rival.done !== null) return;
+  player.cores--; rival.slow = 5;
+  burst(dir * rival.d, rival.y + 1.2, '#c45bff');
+  tone(900, 120, .7, 'sine', .14); tone(450, 60, .9, 'triangle', .1, .05);
+}
 function pickup(d, kind) {
   const m = B.MeshBuilder.CreateTorus('t', { diameter: .9, thickness: .16, tessellation: 20 }, scene);
   place(m, d, .9, 0, mat(POWERS[kind], .9), world); m.rotation.x = Math.PI / 2;
@@ -266,8 +329,8 @@ glass.backFaceCulling = true;
 function makeRunner(color, z) {
   const root = joint(0, 0, null), body = joint(0, 0, root), suit = mat(color, .4), white = mat('#ffffff', .9);
   const cloth = gloss('cloth' + z, '#eef2ff', .16, .3);
-  cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), B.Color3.FromHexString(color), .16);
-  cloth.emissiveColor = cloth.diffuseColor.scale(.16);
+  cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), B.Color3.FromHexString(color), .68);
+  cloth.emissiveColor = cloth.diffuseColor.scale(.26);
   const hips = joint(0, .98, body), torso = joint(0, 0, hips);
   orb(.44, 0, .03, 0, cloth, hips).scaling.set(1, .72, .82);
   ring(.4, .085, 0, .14, 0, suit, torso).scaling.z = .85;
@@ -355,11 +418,20 @@ const seams = [-.14, .14].map(x => box(.035, .34, .025, x * 1.45, .4, .19, mat('
 const armour = [-.34, .34].map(x => ball(.27, x * 1.05, .77, 0, mat('#ffd84a', .6), player.torso));
 const aura = place(B.MeshBuilder.CreateTorus('a', { diameter: 1.4, thickness: .05, tessellation: 32 }, scene), 0, .08, 0, mat('#ffd84a', 1), player.root);
 
+// A dark edge around each runner, and a shadow to plant them on the ground
+for (const r of [player, rival]) {
+  for (const m of r.root.getChildMeshes(false)) {
+    if (m === r.bubble || m.material === glass || m.material.neon || m.getBoundingInfo().boundingSphere.radius < .09) continue;
+    m.renderOutline = true; m.outlineWidth = .022; m.outlineColor = new B.Color3(.015, .02, .07);
+  }
+  r.shadow = place(B.MeshBuilder.CreateDisc('shadow', { radius: .48, tessellation: 24 }, scene), 0, .02, r.z, mat('#01020a', 0, .5));
+  r.shadow.rotation.x = Math.PI / 2; r.shadow.scaling.y = .6;
+}
 function wear(look = profile) {
   const c = B.Color3.FromHexString(item('suit', look.suit)[2]);
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
-  player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .16);
-  player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.16);
+  player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .68);
+  player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.26);
   fin.setEnabled(look.helmet === 'Fin');
   antennae.forEach(a => a.setEnabled(look.helmet === 'Antennae'));
   seams.forEach(m => m.setEnabled(rank() >= 1));
@@ -543,7 +615,7 @@ const sfx = {
 
 let state = 'menu', time = 0, count = 0, collected = 0, shake = 0, beat = 0;
 function reset(r) {
-  Object.assign(r, { d: 0, y: 0, vy: 0, jumps: 0, slide: 0, stun: 0, safe: 0, boost: 0, shield: 0, magnet: 0, slow: 0, boots: 0, line: false, smash: 0, cool: 0, under: null, chosen: new Set(), broke: new Set(), held: null, done: null, seen: null, again: null });
+  Object.assign(r, { d: 0, y: 0, vy: 0, jumps: 0, slide: 0, stun: 0, safe: 0, boost: 0, shield: 0, magnet: 0, slow: 0, boots: 0, line: false, smash: 0, cool: 0, under: null, chosen: new Set(), broke: new Set(), held: null, cores: 0, tick: 0, done: null, seen: null, again: null });
 }
 function orient() {
   world.scaling.x = dir;
@@ -558,6 +630,7 @@ function start() {
   tape = []; ghost = useGhost ? run : null;
   for (const g of [...gems, ...pickups]) { g.taken = false; g.mesh.setEnabled(true); g.mesh.position.set(g.d, g.y ?? .9, 0); }
   for (const h of hazards) { h.mesh.setEnabled(true); h.back?.setEnabled(true); }
+  for (const c of cores) { c.taken = false; c.mesh.setEnabled(true); }
   $('panel').hidden = true;
 }
 function jump(r) {
@@ -583,7 +656,6 @@ function usePower() {
   if (k === 'shield') player.shield = 9;
   if (k === 'boost') player.boost = 3;
   if (k === 'magnet') player.magnet = 7;
-  if (k === 'slow') rival.slow = 3.5;
   if (k === 'boots') player.boots = 8;
   sfx.power();
 }
@@ -593,12 +665,13 @@ function act(a) {
   if (a === 'slide') slide(player);
   if (a === 'smash') smash(player);
   if (a === 'power') usePower();
+  if (a === 'core') useCore();
 }
 addEventListener('keydown', e => {
-  const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power' }[e.key];
+  const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power', q: 'core', Shift: 'core' }[e.key];
   if (a && state === 'race') { e.preventDefault(); if (!e.repeat) act(a); }
 });
-for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['bm', 'smash']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
+for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['bm', 'smash'], ['bc', 'core']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
 let touch = null;
 canvas.addEventListener('pointerdown', e => touch = { x: e.clientX, y: e.clientY, id: e.pointerId });
 addEventListener('pointermove', e => {
@@ -627,11 +700,11 @@ function record() {
   while (tape.length * TICK <= time) tape.push([Math.round(player.d * 10) / 10, Math.round(player.y * 100) / 100, player.slide > 0 ? 1 : 0]);
 }
 function replay(r) {
-  const i = Math.min(ghost.tape.length - 1, Math.floor(time / TICK));
-  const a = ghost.tape[i], b = ghost.tape[i + 1] || [LENGTH, 0, 0], k = Math.min(1, time / TICK - i);
+  const i = Math.min(ghost.tape.length - 1, Math.floor(r.tick / TICK));
+  const a = ghost.tape[i], b = ghost.tape[i + 1] || [LENGTH, 0, 0], k = Math.min(1, r.tick / TICK - i);
   const y = a[1] + (b[1] - a[1]) * k;
   r.vy = y !== r.y ? 1 : 0; r.y = y; r.d = a[0] + (b[0] - a[0]) * k; r.slide = a[2];
-  if (time >= ghost.time) { r.d = LENGTH; r.y = 0; r.done = ghost.time; }
+  if (r.tick >= ghost.time) { r.d = LENGTH; r.y = 0; r.done = time; }
 }
 function showRival() {
   $('vs').textContent = 'Rival: ' + (useGhost ? `my best (${run.time.toFixed(1)}s)` : 'bot');
@@ -655,10 +728,10 @@ function think(r, speed) {
   if (h.y1 <= r.y + .1 || h.y0 >= r.y + 1.95 || Math.random() < LEVELS[level].miss) return;
   if (h.type === 'crate') smash(r); else if (low) jump(r); else slide(r);
 }
-const speedOf = (r, pace) => (11 + 4.5 * Math.min(1, r.d / LENGTH)) * pace * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.slow ? .65 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
+const speedOf = (r, pace) => (11 + 4.5 * Math.min(1, r.d / LENGTH)) * pace * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
 function step(r, dt, pace) {
   const old = r.d;
-  for (const k of ['stun', 'safe', 'slide', 'boost', 'shield', 'magnet', 'slow', 'boots', 'smash', 'cool']) r[k] = Math.max(0, r[k] - dt);
+  for (const k of ['stun', 'safe', 'slide', 'boost', 'shield', 'magnet', 'boots', 'smash', 'cool']) r[k] = Math.max(0, r[k] - dt);
   r.d += speedOf(r, pace) * dt;
   const before = r.y;
   r.vy -= 28 * dt; r.y += r.vy * dt;
@@ -704,7 +777,7 @@ function draw(r, dt) {
   r.root.position.set(dir * r.d, r.y, r.z);
   r.root.rotation.y = dir * (Math.PI / 2 + .34); // turned a little toward us
   const running = state === 'race' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
-  if (running) r.phase += dt * speedOf(r, 1) * 1.15;
+  if (running) r.phase += dt * speedOf(r, 1) * 1.15 * (r.slow ? SLOW : 1);
   const s = running ? Math.sin(r.phase) : 0;
   const thrust = air || r.boost > 0;
   r.flames.forEach((f, i) => { f.setEnabled(thrust); f.scaling.y = (r.boost ? 1.5 : 1) * (.8 + Math.sin(clock * 37 + i * 2) * .2); });
@@ -721,8 +794,13 @@ function draw(r, dt) {
     if (r.smash && i) { shoulder.rotation.x = -1.6; elbow.rotation.x = 0; }
   });
   r.root.setEnabled(!(r.stun && Math.floor(r.phase * 2) % 2));
-  r.bubble.setEnabled(r.shield > 0 || r.boost > 0);
-  r.bubble.material = mat(r.boost ? '#ffd84a' : '#4aa8ff', .8, .22);
+  r.bubble.setEnabled(r.shield > 0 || r.boost > 0 || r.slow > 0);
+  r.bubble.material = mat(r.slow ? '#c45bff' : r.boost ? '#ffd84a' : '#4aa8ff', .8, r.slow ? .3 : .22);
+  let ground = r.under ? DEEP : 0;
+  for (const p of platforms) if (r.d > p.d0 && r.d < p.d1 && r.y >= p.y - .05) ground = p.y;
+  r.shadow.position.set(dir * r.d, ground + .03, r.z);
+  r.shadow.scaling.x = Math.max(.35, 1 - (r.y - ground) * .22);
+  r.shadow.visibility = r.root.scaling.x;
 }
 function finish() {
   state = 'menu';
@@ -765,8 +843,13 @@ function update(dt) {
     step(player, dt, 1);
     record();
     if (rival.done === null) {
-      if (ghost) replay(rival);
-      else { think(rival, speedOf(rival, pace)); step(rival, dt, pace); if (rival.d >= LENGTH) rival.done = time; }
+      const slowed = dt * (rival.slow ? SLOW : 1); // slow motion: the rival's own time runs at half speed
+      rival.slow = Math.max(0, rival.slow - dt);
+      if (ghost) { rival.tick += slowed; replay(rival); }
+      else { think(rival, speedOf(rival, pace)); step(rival, slowed, pace); if (rival.d >= LENGTH) rival.done = time; }
+    }
+    for (const c of cores) {
+      if (!c.taken && Math.abs(c.d - player.d) < .9 && player.y < 1.8 && player.y > -1) { c.taken = true; c.mesh.setEnabled(false); player.cores++; sfx.power(); burst(dir * c.d, 1.2, '#c45bff'); }
     }
     if ((beat += dt) > .25) { beat = 0; sfx.beat(Math.round(time * 4)); }
     for (const g of gems) {
@@ -785,6 +868,7 @@ function update(dt) {
   for (const h of hazards) if (h.type === 'drone') { const y = 1.75 + Math.sin(clock * 3 + h.d) * .3; h.mesh.position.y = y; h.y0 = y - .35; h.y1 = y + .35; }
   for (const g of gems) if (!g.taken) g.mesh.rotation.y += dt * 3;
   for (const p of pickups) p.mesh.rotation.y += dt * 2;
+  for (const c of cores) { c.rings[0].rotation.x += dt * 2.4; c.rings[1].rotation.z += dt * 3.1; c.mesh.position.y = 1.15 + Math.sin(clock * 3 + c.d) * .14; }
   draw(player, dt); draw(rival, dt);
   // Keep the runner near the trailing edge so there is room to see what is coming
   cx = dir * (player.d + W * .24);
@@ -816,6 +900,11 @@ function update(dt) {
   $('time').textContent = time.toFixed(1) + 's';
   $('gems').textContent = '◆ ' + collected;
   $('pos').textContent = (profile.name ? profile.name + ' · ' : '') + (player.d >= rival.d ? '1st' : '2nd');
+  const slowing = state === 'race' && rival.slow > 0;
+  $('slowfx').classList.toggle('on', slowing);
+  $('bc').hidden = !player.cores && !slowing;
+  $('bc').disabled = slowing || !player.cores;
+  $('bc').textContent = slowing ? `SLOW ${Math.ceil(rival.slow)}` : `SLOW ×${player.cores}`;
   $('bp').disabled = !player.held;
   $('bp').textContent = player.held ? player.held.toUpperCase() : 'POWER';
   for (const [id, r] of [['me', player], ['foe', rival]]) {
@@ -825,4 +914,14 @@ function update(dt) {
   }
 }
 choose(level); reset(player); reset(rival); buildWorld(); orient(); wear(); fit();
-engine.runRenderLoop(() => { update(Math.min(.05, engine.getDeltaTime() / 1000)); scene.render(); });
+// Weaker phones: after a few slow seconds in a race, drop the glow and outlines and draw fewer pixels
+let slowFor = 0, lite = false;
+function quality(dt) {
+  if (lite || state !== 'race' || document.hidden) return;
+  slowFor = engine.getFps() < 40 ? slowFor + dt : Math.max(0, slowFor - dt);
+  if (slowFor < 3) return;
+  lite = true; halo.dispose();
+  for (const r of [player, rival]) r.root.getChildMeshes(false).forEach(m => { m.renderOutline = false; });
+  engine.setHardwareScalingLevel(1.3);
+}
+engine.runRenderLoop(() => { quality(Math.min(.5, engine.getDeltaTime() / 1000)); update(Math.min(.05, engine.getDeltaTime() / 1000)); scene.render(); });

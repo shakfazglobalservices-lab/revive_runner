@@ -20,6 +20,11 @@ canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
 #me{background:#2ee6ff}#foe{background:#ff9b2e}
 .pad{position:absolute;bottom:12px;width:74px;height:74px;border-radius:50%;border:2px solid #2ee6ff88;background:#0b1430aa;color:#eafaff;font:700 13px system-ui;touch-action:none}
 #bj{right:16px}#bm{right:104px;border-color:#f0a348aa}#bs{left:16px}#bp{left:104px;border-color:#ffd84a88}#bp:disabled{opacity:.3}
+#bc{right:16px;bottom:96px;border-color:#c45bff;background:#2a1050cc}#bc[hidden]{display:none}#bc:disabled{opacity:.7}
+#slowfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,#8b2be066)}#slowfx.on{opacity:1}
+#install{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;width:min(440px,92%);box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid #2ee6ff;background:#0b1430f5;font-size:13px;line-height:1.35}
+#install[hidden]{display:none}#install span{flex:1}
+#install button{font:700 13px system-ui;padding:8px 14px;border-radius:18px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}#install #yes{background:#ffd84a;border:0;color:#1b1400}
 #panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#070a1acc;text-align:center;padding:12px;overflow:auto}
 #panel[hidden]{display:none}
 h1{margin:0;font-size:28px;letter-spacing:4px;color:#2ee6ff}
@@ -30,7 +35,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 #go{font:700 17px system-ui;padding:11px 34px;border:0;border-radius:30px;background:#ffd84a;color:#1b1400}
 #shop{position:absolute;top:0;bottom:0;right:0;width:62%;box-sizing:border-box;padding:10px 14px;background:#070a1ae6;overflow:auto;display:flex;flex-direction:column;gap:8px}
 #shop[hidden]{display:none}
-.shopping #hud,.shopping .pad{display:none}
+.shopping #hud,.shopping .pad,.shopping #install{display:none}
 #shop .opts{justify-content:flex-start;align-items:center;gap:6px}
 #shop b{width:52px;font-size:13px}
 #name{font:600 14px system-ui;padding:6px 10px;border-radius:8px;border:1px solid #2ee6ff88;background:#0b1430;color:#eafaff;width:150px;user-select:text;-webkit-user-select:text}
@@ -44,12 +49,14 @@ p{margin:0;line-height:1.45;max-width:520px}
 <body>
 <div id="app">
 <canvas id="c"></canvas>
+<div id="slowfx"></div>
 <div id="hud"><div class="row"><span id="pos">1st</span><span id="gems">◆ 0</span><span id="time">0.0s</span></div><div id="bar"><i id="foe"></i><i id="me"></i></div></div>
+<div id="install" hidden><span id="why"></span><button id="later">Not now</button><button id="yes">Install</button></div>
 <div id="count"></div>
 <div id="tip"></div>
-<button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button>
+<button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button>
 <div id="panel"><h1>NEON EXILE</h1>
-<p id="msg">Beat the orange rival to the gate. Tap JUMP twice to double jump.<br>SMASH breaks blocks. Tap SLIDE on a green hatch to take a shortcut.<br>Yellow lines speed you up and orange pads launch you higher.</p>
+<p id="msg">Beat the orange rival to the gate. Tap JUMP twice to double jump.<br>SMASH breaks blocks. Tap SLIDE on a green hatch to take a shortcut.<br>Grab a purple Chrono Core, then tap SLOW to put your rival in slow motion.</p>
 <div class="opts" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
 <div class="opts"><button id="open">My runner</button><button id="vs">Rival: bot</button><button id="mute">Sound: on</button></div>
 <button id="go">Start race</button></div>
@@ -65,6 +72,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 </div>
 <script src="babylon.js"></script>
 <script src="game.js"></script>
+<script src="install.js"></script>
 <script src="supabase.js"></script>
 <script src="cloud.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
