@@ -74,7 +74,8 @@ insert into public.artifact_catalog (id, name, icon, max_level, costs, descripti
   ('portalCore', 'Portal Core', '◉', 3, '{30000,70000,140000}', 'Creates a portal to the next race milestone.', 50),
   ('glassKata', 'Glass-Kata Seal', '✧', 3, '{15000,32000,70000}', 'Extends smash reach and rewards glass breaks.', 60),
   ('chronoLens', 'Chrono Lens', '◌', 3, '{26000,56000,120000}', 'Makes Chrono Core slow motion last longer.', 70),
-  ('slopeGrips', 'Slope Grips', '⌁', 3, '{10000,22000,50000}', 'Reduces the speed penalty on uphill pathways.', 80)
+  ('slopeGrips', 'Slope Grips', '⌁', 3, '{10000,22000,50000}', 'Reduces the speed penalty on uphill pathways.', 80),
+  ('magnet', 'Magnet Array', '🧲', 3, '{22000,48000,110000}', 'Pulls nearby gems for 10, 20, or 30 seconds.', 90)
 on conflict (id) do nothing;
 
 -- Approved records are the safe public source for the Revived Players mode.

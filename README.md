@@ -29,4 +29,9 @@ An admin can edit the `costs` integer array in Supabase, for example `{15000,350
 the store will use the new prices without a Vercel redeploy. The array length must match
 `max_level`.
 
+Artifact controllers appear in a centered dock above the race controls. Each equipped artifact
+can be activated once per race. The Magnet Array pulls gems for 10, 20, or 30 seconds depending
+on its level. The Artifact Forge also supports selling for gems plus rank credit, and swapping
+for an unowned lower-cost artifact.
+
 `game.js` holds the game and `cloud.js` the online saving. Change the cache name in `sw.js` after every update.
