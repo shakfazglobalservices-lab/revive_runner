@@ -8,7 +8,7 @@
   const say = text => { label.textContent = text; };
   if (!window.supabase) return say('Saved on this device only');
   const db = window.supabase.createClient(URL_, KEY);
-  let uid = null, ready = false, busy = false, timer = 0;
+  let uid = null, ready = false, busy = false, timer = 0, channel = null;
 
   const read = key => { try { return +localStorage.getItem(key) || 0; } catch { return 0; } };
   const bests = () => Object.fromEntries(Object.keys(LEVELS).map(l => [l, read('ne4-best-' + l)]).filter(e => e[1]));
@@ -22,18 +22,33 @@
   const done = () => say(`Cloud save on · ID ${uid.slice(0, 8)}`);
 
   // The newer copy wins; best times keep the faster of the two
-  function merge(row) {
+  function merge(row, force = false) {
+    if (!row) return;
     for (const [level, time] of Object.entries(row.best || {})) {
       const mine = read('ne4-best-' + level);
       if (LEVELS[level] && time > 0 && (!mine || time < mine)) try { localStorage.setItem('ne4-best-' + level, time); } catch {}
     }
-    if (row.saved_at <= (profile.saved_at || 0)) return;
+    if (!force && row.saved_at <= (profile.saved_at || 0)) return;
     for (const f of FIELDS) profile[f] = row[f];
     profile.saved_at = row.saved_at;
     try { localStorage.setItem('ne-profile', JSON.stringify(profile)); } catch {}
     document.getElementById('name').value = profile.name;
     wear();
     if (state === 'shop') shop();
+    document.getElementById('rank').textContent = `${RANKS[rank()][1]} · ◆ ${profile.wallet}`;
+  }
+
+  function subscribe() {
+    if (channel || !uid) return;
+    channel = db.channel(`profile-${uid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, payload => {
+        if (payload.eventType === 'DELETE') return;
+        merge(payload.new, true);
+        say(`Cloud save on · live · ID ${uid.slice(0, 8)}`);
+      })
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { channel = null; setTimeout(subscribe, 3000); }
+      });
   }
 
   async function push() {
@@ -59,7 +74,10 @@
       const { data: row, error } = await db.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (error) throw error;
       if (row) merge(row);
+      const { data: revived } = await db.from('revived_records').select('time,replay').eq('approved', true).order('time', { ascending: true }).limit(1).maybeSingle();
+      window.setRevivedRecord?.(revived || null);
       ready = true;
+      subscribe();
       await push();
     } catch (error) { fail(error); }
     busy = false;

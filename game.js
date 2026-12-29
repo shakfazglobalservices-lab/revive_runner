@@ -11,9 +11,17 @@ new B.DirectionalLight('sun', new B.Vector3(.5, -.6, .65), scene).intensity = .6
 const camera = new B.FreeCamera('cam', new B.Vector3(0, 3.6, -15), scene);
 camera.fovMode = B.Camera.FOVMODE_HORIZONTAL_FIXED; camera.fov = 1.45 * .66;
 
-const LENGTH = 720, W = 24;
-const LEVELS = { easy: { pace: .93, miss: .22, short: .25 }, normal: { pace: .97, miss: .11, short: .5 }, hard: { pace: 1, miss: .03, short: .75 } };
-let level = 'normal', muted = false;
+const COURSE_LENGTH = 1600, W = 24;
+const RACE_LENGTHS = [720, 960, 1200, 1500];
+const LEVELS = {
+  easy: { pace: .93, miss: .22, short: .25, reaction: .34, power: .08 },
+  normal: { pace: .97, miss: .11, short: .5, reaction: .34, power: .2 },
+  hard: { pace: 1, miss: .03, short: .75, reaction: .34, power: .45 },
+  veryhard: { pace: 1.04, miss: .018, short: .86, reaction: .28, power: .65 },
+  superhard: { pace: 1.08, miss: .008, short: .94, reaction: .23, power: .82 },
+  impossible: { pace: 1.11, miss: .002, short: .985, reaction: .18, power: .94 }
+};
+let level = 'normal', muted = false, raceLength = 720, raceMode = 'bot';
 const dir = 1; // runners head to the right of the screen
 
 const mats = {};
@@ -60,7 +68,7 @@ const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const shortcuts = [{ d0: 170, d1: 235 }, { d0: 465, d1: 530 }], DEEP = -3.6;
 // World: everything on the track is stored by distance d, shown at x = dir * d
 const world = new B.TransformNode('world', scene);
-const hazards = [], platforms = [], gems = [], pickups = [], lines = [], pads = [];
+const hazards = [], platforms = [], gems = [], pickups = [], lines = [], pads = [], finishParts = [];
 // Raised line to run on
 function rail(d0, d1, y) {
   platforms.push({ d0, d1, y });
@@ -190,15 +198,15 @@ function scenery(end) {
 }
 function buildWorld() {
   seed = 626;
-  const end = LENGTH + 40, mid = end / 2 - 20;
+  const end = COURSE_LENGTH + 40, mid = end / 2 - 20;
   box(end + 60, 1, 5, mid, -.5, .8, mat('#2b3658', .22), world);
   box(end + 60, .1, .1, mid, 0, -1.7, mat('#2ee6ff', 1), world);
   for (let d = -30; d < end; d += 4) box(.5, .13, .05, d, -.58, -1.73, mat('#ffb02e', .4), world);
   scenery(end);
   seed = 712017690; // the course starts here, so scenery changes never move the obstacles
   let d = 34, since = 0, n = 0, sections = 0, covered = 0; // covered: distance up to which raised lines run overhead
-  while (d < LENGTH - 30) {
-    if (++since > 3 && d > covered + 10 && d < LENGTH - 75 && !shortcuts.some(s => d + 62 > s.d0 - 12 && d - 8 < s.d1 + 12)) {
+  while (d < COURSE_LENGTH - 30) {
+    if (++since > 3 && d > covered + 10 && d < COURSE_LENGTH - 75 && !shortcuts.some(s => d + 62 > s.d0 - 12 && d - 8 < s.d1 + 12)) {
       // A launch pad, then a raised line, and sometimes a second pad up to a higher one
       pad(d - 6, 0);
       rail(d - 1, d + 40, 2.8);
@@ -260,8 +268,9 @@ function buildWorld() {
       .filter(d => !shortcuts.some(s => d > s.d0 - 14 && d < s.d1 + 8) && !platforms.some(p => d > p.d0 - 4 && d < p.d1 + 4) && !cores.some(c => Math.abs(c.d - d) < 110) && !pickups.some(p => Math.abs(p.d - d) < 3));
     core(spots.sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]);
   }
-  for (const z of [-1.6, 2.4]) box(.4, 6, .4, LENGTH, 3, z, mat('#ffd84a', .9), world);
-  box(.6, .7, 4.4, LENGTH, 6, .4, mat('#ffd84a', .9), world);
+  for (const z of [-1.6, 2.4]) finishParts.push(box(.4, 6, .4, COURSE_LENGTH, 3, z, mat('#ffd84a', .9), world));
+  finishParts.push(box(.6, .7, 4.4, COURSE_LENGTH, 6, .4, mat('#ffd84a', .9), world));
+  finishParts.push(box(2.5, .08, .08, COURSE_LENGTH, 5.35, -.9, mat('#ffffff', 1), world));
 }
 // Stack of breakable blocks
 function crate(d, y, count, z) {
@@ -392,9 +401,19 @@ const player = makeRunner('#2ee6ff', -.45), rival = makeRunner('#ff9b2e', 1.15);
 
 // Profile, saved on this device
 const ITEMS = {
-  suit: [['Cyan', 0, '#2ee6ff'], ['Lime', 300, '#7dff4a'], ['Pink', 400, '#ff4ad2'], ['Gold', 800, '#ffd84a'], ['Frost', 1200, '#e8f4ff']],
-  helmet: [['Visor', 0], ['Fin', 500], ['Antennae', 700]],
-  trail: [['None', 0], ['Sparks', 600, '#ffd84a'], ['Ribbon', 1000, '#ff4ad2']]
+  suit: [
+    ['Cyan', 0, '#2ee6ff'], ['Lime', 300, '#7dff4a'], ['Pink', 400, '#ff4ad2'], ['Gold', 800, '#ffd84a'], ['Frost', 1200, '#e8f4ff'],
+    ['Violet', 1400, '#a24bff'], ['Coral', 1600, '#ff6a3d'], ['Aurora', 1800, '#7fffd4'], ['Solar', 2200, '#ff9b2e'], ['Void', 2600, '#7770ff'],
+    ['Ruby', 3000, '#ff3d55'], ['Toxic', 3400, '#b7ff3c'], ['Ocean', 3800, '#3d8dff'], ['Rose', 4200, '#ff77b7'], ['Prism', 5000, '#ffffff']
+  ],
+  helmet: [
+    ['Visor', 0], ['Fin', 500], ['Antennae', 700], ['Halo', 900], ['Crown', 1100], ['Horns', 1300],
+    ['Radar', 1500], ['Spikes', 1800], ['Comet', 2100], ['Knight', 2400], ['Orbiter', 2800], ['Wings', 3200], ['Crescent', 3600]
+  ],
+  trail: [
+    ['None', 0], ['Sparks', 600, '#ffd84a'], ['Ribbon', 1000, '#ff4ad2'], ['Plasma', 1200, '#2ee6ff'], ['Ember', 1400, '#ff6a3d'], ['Frostbite', 1600, '#b9f6ff'],
+    ['Toxic', 1800, '#b7ff3c'], ['Nova', 2200, '#ffffff'], ['Void', 2600, '#a24bff'], ['Comet', 3000, '#7dffef'], ['Rosegold', 3400, '#ff9b75'], ['Aurora', 4000, '#7fffd4'], ['Eclipse', 5000, '#7770ff']
+  ]
 };
 const RANKS = [[0, 'Rookie'], [500, 'Runner'], [2000, 'Elite'], [5000, 'Legend']];
 const profile = { name: '', wallet: 0, total: 0, owned: [], suit: 'Cyan', helmet: 'Visor', trail: 'None' };
@@ -413,6 +432,18 @@ const plain = mat('#2ee6ff', .4);
 player.root.getChildMeshes(false).forEach(m => { if (m.material === plain) m.material = skin; });
 const fin = box(.07, .24, .42, 0, 1.33, -.02, skin, player.torso);
 const antennae = [-.11, .11].map(x => { const a = box(.035, .3, .035, x, 1.34, 0, skin, player.torso); ball(.09, 0, .17, 0, mat('#ffffff', 1), a); return a; });
+const headParts = { Visor: [], Fin: [fin], Antennae: antennae };
+function addHead(name, build) { headParts[name] = build(); headParts[name].forEach(m => m.setEnabled(false)); }
+addHead('Halo', () => [ring(.82, .07, 0, 1.08, 0, mat('#ffd84a', 1), player.torso)]);
+addHead('Crown', () => [tube(.18, .58, 0, 1.03, 0, mat('#ffd84a', .8), player.torso, 6, .36), ring(.68, .045, 0, 1.11, 0, mat('#fff3a8', 1), player.torso)]);
+addHead('Horns', () => [-1, 1].map(x => { const h = tube(.34, .14, x * .22, 1.08, 0, mat('#ff6a3d', .9), player.torso, 6, 0); h.rotation.z = x * -.45; return h; }));
+addHead('Radar', () => [tube(.36, .045, 0, 1.28, 0, mat('#4dffb0', 1), player.torso, 8), orb(.12, 0, 1.48, 0, mat('#ff4ad2', 1), player.torso, 8)]);
+addHead('Spikes', () => [-1, 0, 1].map(x => { const s = tube(.24, .13, x * .18, 1.12, 0, mat('#a24bff', .9), player.torso, 5, 0); s.rotation.z = x * -.45; return s; }));
+addHead('Comet', () => [orb(.2, .32, 1.1, 0, mat('#ffffff', 1), player.torso), tube(.32, .045, .42, 1.1, 0, mat('#2ee6ff', 1), player.torso, 8)]);
+addHead('Knight', () => [box(.12, .42, .08, 0, 1.04, .28, mat('#c8d4ff', .8), player.torso), ring(.72, .05, 0, 1.08, 0, mat('#c8d4ff', .8), player.torso)]);
+addHead('Orbiter', () => [ring(1.05, .035, 0, .9, 0, mat('#ff4ad2', 1), player.torso), orb(.1, .5, .9, 0, mat('#ffd84a', 1), player.torso)]);
+addHead('Wings', () => [-1, 1].map(x => { const w = box(.08, .38, .3, x * .4, 1.03, 0, mat('#7fffd4', .8), player.torso); w.rotation.z = x * .55; return w; }));
+addHead('Crescent', () => [ring(.58, .09, 0, 1.16, 0, mat('#e8f4ff', 1), player.torso)]);
 // Rank upgrades everyone can see: glowing seams, then armour, then an aura
 const seams = [-.14, .14].map(x => box(.035, .34, .025, x * 1.45, .4, .19, mat('#ffffff', 1), player.torso));
 const armour = [-.34, .34].map(x => ball(.27, x * 1.05, .77, 0, mat('#ffd84a', .6), player.torso));
@@ -432,8 +463,8 @@ function wear(look = profile) {
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
   player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .68);
   player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.26);
-  fin.setEnabled(look.helmet === 'Fin');
-  antennae.forEach(a => a.setEnabled(look.helmet === 'Antennae'));
+  Object.values(headParts).flat().forEach(m => m.setEnabled(false));
+  (headParts[look.helmet] || headParts.Visor).forEach(m => m.setEnabled(true));
   seams.forEach(m => m.setEnabled(rank() >= 1));
   armour.forEach(m => m.setEnabled(rank() >= 2));
   aura.setEnabled(rank() >= 3);
@@ -460,13 +491,17 @@ let trying = null; // item being previewed before buying
 function shop(note = '') {
   for (const slot of Object.keys(ITEMS)) {
     const row = $(slot);
-    while (row.children.length > 1) row.lastChild.remove();
+    const buttons = row.querySelector('.opts');
+    buttons.replaceChildren();
     for (const [name, price] of ITEMS[slot]) {
       const b = document.createElement('button'), mine = !price || profile.owned.includes(slot + ':' + name);
       b.textContent = mine ? name : `${name} ◆${price}`;
       b.setAttribute('aria-pressed', profile[slot] === name);
+      b.setAttribute('aria-label', `${name}${mine ? '' : `, costs ${price} gems`}`);
+      b.onpointerenter = () => { wear({ ...profile, [slot]: name }); b.classList.add('preview'); };
+      b.onpointerleave = () => { b.classList.remove('preview'); if (trying !== slot + ':' + name) wear(); };
       b.onclick = () => pick(slot, name, price, mine);
-      row.append(b);
+      buttons.append(b);
     }
   }
   const r = rank(), next = RANKS[r + 1];
@@ -575,6 +610,28 @@ const ships = [[12, 8.5, 30, 6], [-20, 6.5, 40, -3.5], [30, 10.5, 44, 4.5]].map(
   jet.rotation.z = -Math.sign(v) * Math.PI / 2;
   return { n, x, v };
 });
+const ENVIRONMENTS = {
+  easy: { clear: '#071b2c', fog: '#071b2c', ground: '#16445d', backdrop: '#8bdcff', light: .82 },
+  normal: { clear: '#090b28', fog: '#090b28', ground: '#291a55', backdrop: '#b78cff', light: .74 },
+  hard: { clear: '#1b0925', fog: '#1b0925', ground: '#552044', backdrop: '#ff69c8', light: .7 },
+  veryhard: { clear: '#211009', fog: '#211009', ground: '#6b3422', backdrop: '#ffb04a', light: .68 },
+  superhard: { clear: '#18061c', fog: '#18061c', ground: '#5a155c', backdrop: '#f04cff', light: .65 },
+  impossible: { clear: '#180709', fog: '#180709', ground: '#65222b', backdrop: '#ff3d55', light: .62 }
+};
+let environmentSeed = 0;
+function applyEnvironment() {
+  const theme = ENVIRONMENTS[level] || ENVIRONMENTS.normal;
+  environmentSeed = Math.random();
+  const clear = B.Color3.FromHexString(theme.clear), fog = B.Color3.FromHexString(theme.fog);
+  scene.clearColor = new B.Color4(clear.r, clear.g, clear.b, 1);
+  scene.fogColor = fog; hemi.groundColor = B.Color3.FromHexString(theme.ground); hemi.intensity = theme.light;
+  backdrop.color = new B.Color4(...B.Color3.FromHexString(theme.backdrop).asArray(), 1);
+  planet.position.x = 12 + environmentSeed * 8; planet.position.y = 6.3 + environmentSeed * 2.2;
+  planet.scaling.setAll(.9 + environmentSeed * .3);
+  station.position.y = 7.2 + environmentSeed * 3.5; station.rotation.z = environmentSeed * .35;
+  drifters.forEach((r, i) => { r.rate = (.12 + pick_() * .2) * (1 + environmentSeed * .8); r.y += (environmentSeed - .5) * .7; });
+  ships.forEach((s, i) => { s.v *= 1 + environmentSeed * .35; });
+}
 function space(dt) {
   sky.position.x = cx;
   wheel.rotation.y += dt * .22; planet.rotation.y += dt * .02;
@@ -625,11 +682,18 @@ function orient() {
 function start() {
   try { audio = audio || new AudioContext(); audio.resume(); } catch {}
   try { const p = screen.orientation.lock('landscape'); if (p) p.catch(() => {}); } catch {}
+  raceLength = RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)];
+  finishParts.forEach((mesh, i) => { mesh.position.x = raceLength; mesh.material = mat(i === 2 ? '#ffffff' : level === 'easy' ? '#4dffb0' : level === 'impossible' ? '#ff3d55' : '#ffd84a', .9); });
+  applyEnvironment();
   reset(player); reset(rival);
   time = 0; count = 3; collected = 0; state = 'count';
-  tape = []; ghost = useGhost ? run : null;
+  tape = []; ghost = raceMode === 'ghost' ? run : raceMode === 'revived' ? revivedRun : null;
   for (const g of [...gems, ...pickups]) { g.taken = false; g.mesh.setEnabled(true); g.mesh.position.set(g.d, g.y ?? .9, 0); }
-  for (const h of hazards) { h.mesh.setEnabled(true); h.back?.setEnabled(true); }
+  const density = level === 'easy' ? .78 : level === 'normal' ? .92 : 1;
+  hazards.forEach((h, i) => {
+    h.active = density === 1 || ((i * .618 + environmentSeed) % 1) < density;
+    h.mesh.setEnabled(h.active); h.back?.setEnabled(h.active);
+  });
   for (const c of cores) { c.taken = false; c.mesh.setEnabled(true); }
   $('panel').hidden = true;
 }
@@ -694,41 +758,56 @@ $('go').onclick = start;
 
 // Ghost: your fastest run, sampled ten times a second as [distance, height, sliding]
 const TICK = .1;
-let run = null, ghost = null, tape = [], useGhost = false;
+let run = null, revivedRun = null, ghost = null, tape = [], useGhost = false;
 try { run = JSON.parse(localStorage.getItem('ne-ghost-v3')); } catch {}
 function record() {
   while (tape.length * TICK <= time) tape.push([Math.round(player.d * 10) / 10, Math.round(player.y * 100) / 100, player.slide > 0 ? 1 : 0]);
 }
 function replay(r) {
   const i = Math.min(ghost.tape.length - 1, Math.floor(r.tick / TICK));
-  const a = ghost.tape[i], b = ghost.tape[i + 1] || [LENGTH, 0, 0], k = Math.min(1, r.tick / TICK - i);
+  const a = ghost.tape[i], b = ghost.tape[i + 1] || [raceLength, 0, 0], k = Math.min(1, r.tick / TICK - i);
   const y = a[1] + (b[1] - a[1]) * k;
   r.vy = y !== r.y ? 1 : 0; r.y = y; r.d = a[0] + (b[0] - a[0]) * k; r.slide = a[2];
-  if (r.tick >= ghost.time) { r.d = LENGTH; r.y = 0; r.done = time; }
+  if (r.tick >= ghost.time) { r.d = raceLength; r.y = 0; r.done = time; }
 }
 function showRival() {
-  $('vs').textContent = 'Rival: ' + (useGhost ? `my best (${run.time.toFixed(1)}s)` : 'bot');
-  rival.root.getChildMeshes(false).forEach(m => { m.visibility = useGhost ? .45 : 1; });
+  const label = raceMode === 'ghost' ? (run ? `My best (${run.time.toFixed(1)}s)` : 'My record') : raceMode === 'revived' ? (revivedRun ? 'Revived Players' : 'Revived Players (loading)') : 'Bot';
+  $('vs').textContent = 'Rival: ' + label;
+  rival.root.getChildMeshes(false).forEach(m => { m.visibility = raceMode === 'ghost' ? .45 : 1; });
 }
+window.setRevivedRecord = row => {
+  revivedRun = row && Array.isArray(row.replay) && row.replay.length ? { time: +row.time, tape: row.replay } : null;
+  showRival();
+};
 $('vs').onclick = () => {
-  if (!run) { $('msg').textContent = 'Finish one race first, then you can race your own best run.'; return; }
-  useGhost = !useGhost; showRival();
+  const modes = run ? ['bot', 'ghost', 'revived'] : ['bot', 'revived'];
+  raceMode = modes[(modes.indexOf(raceMode) + 1) % modes.length];
+  if (raceMode === 'revived' && !revivedRun) $('msg').textContent = 'No approved revived record is available yet; the rival will use the bot until one is published.';
+  showRival();
 };
 
 // Rival: acts a moment before each hazard, and sometimes slips
 function think(r, speed) {
   if (r.again !== null && r.d >= r.again) { jump(r); r.again = null; }
-  const s = shortcuts.find(s => r.d > s.d0 - 7 && r.d < s.d0);
-  if (s && !r.chosen.has(s)) { r.chosen.add(s); if (Math.random() < LEVELS[level].short) slide(r); }
-  const h = hazards.find(h => !r.broke.has(h) && h.d > r.d && h !== r.seen && h.d - r.d < speed * .34 && (r.under ? h.y1 < 0 : h.y1 > 0));
+  const cfg = LEVELS[level], s = shortcuts.find(s => r.d > s.d0 - 7 && r.d < s.d0);
+  if (s && !r.chosen.has(s)) { r.chosen.add(s); if (Math.random() < cfg.short) slide(r); }
+  if (r.held && Math.random() < cfg.power * .04) useBotPower(r);
+  const h = hazards.find(h => h.active && !r.broke.has(h) && h.d > r.d && h !== r.seen && h.d - r.d < speed * cfg.reaction && (r.under ? h.y1 < 0 : h.y1 > 0));
   if (!h) return;
   const low = h.type === 'low' || h.type === 'wall';
   if (!low && h.d - r.d > speed * .2) return;
   r.seen = h;
-  if (h.y1 <= r.y + .1 || h.y0 >= r.y + 1.95 || Math.random() < LEVELS[level].miss) return;
+  if (h.y1 <= r.y + .1 || h.y0 >= r.y + 1.95 || Math.random() < cfg.miss) return;
   if (h.type === 'crate') smash(r); else if (low) jump(r); else slide(r);
 }
-const speedOf = (r, pace) => (11 + 4.5 * Math.min(1, r.d / LENGTH)) * pace * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
+function useBotPower(r) {
+  const k = r.held; r.held = null;
+  if (k === 'shield') r.shield = 9;
+  if (k === 'boost') r.boost = 3;
+  if (k === 'magnet') r.magnet = 7;
+  if (k === 'boots') r.boots = 8;
+}
+const speedOf = (r, pace) => (11 + 4.5 * Math.min(1, r.d / raceLength)) * pace * (r.stun ? .45 : 1) * (r.boost ? 1.45 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
 function step(r, dt, pace) {
   const old = r.d;
   for (const k of ['stun', 'safe', 'slide', 'boost', 'shield', 'magnet', 'boots', 'smash', 'cool']) r[k] = Math.max(0, r[k] - dt);
@@ -754,7 +833,7 @@ function step(r, dt, pace) {
   if (r === player && r.line && !was) sfx.line();
   const tall = r.slide > 0 ? 1 : 1.95;
   for (const h of hazards) {
-    if (r.broke.has(h)) continue;
+    if (!h.active || r.broke.has(h)) continue;
     const reach = h.type === 'crate' && (r.smash || r.boost) ? 1.3 : 0;
     if (h.d + h.w / 2 + .25 < old || h.d - h.w / 2 - .25 - reach > r.d) continue;
     if (reach && r.y < h.y1 && r.y + tall > h.y0) {
@@ -816,7 +895,7 @@ function finish() {
   let best = null;
   try { best = +localStorage.getItem(key) || null; if (!best || player.done < best) localStorage.setItem(key, best = player.done); } catch {}
   save();
-  $('msg').innerHTML = `${won ? 'You win!' : 'The rival got there first.'}${record_ ? ' New best run saved.' : ''}<br>Time ${player.done.toFixed(1)}s · ${collected} gems · ${level}${best ? ` · best ${best.toFixed(1)}s` : ''}<br>Wallet ◆ ${profile.wallet}${rank() > before ? ` · New rank: ${RANKS[rank()][1]}!` : ''}`;
+  $('msg').innerHTML = `${won ? 'You win!' : 'The rival got there first.'}${record_ ? ' New best run saved.' : ''}<br>Time ${player.done.toFixed(1)}s · ${raceLength}m · ${collected} gems · ${level}${best ? ` · best ${best.toFixed(1)}s` : ''}<br>Wallet ◆ ${profile.wallet}${rank() > before ? ` · New rank: ${RANKS[rank()][1]}!` : ''}`;
   $('go').textContent = 'Race again';
   $('panel').hidden = false;
   (won ? [523, 659, 784, 1046] : [392, 330, 262]).forEach((f, i) => tone(f, f, .18, 'triangle', .12, i * .13));
@@ -846,7 +925,7 @@ function update(dt) {
       const slowed = dt * (rival.slow ? SLOW : 1); // slow motion: the rival's own time runs at half speed
       rival.slow = Math.max(0, rival.slow - dt);
       if (ghost) { rival.tick += slowed; replay(rival); }
-      else { think(rival, speedOf(rival, pace)); step(rival, slowed, pace); if (rival.d >= LENGTH) rival.done = time; }
+      else { think(rival, speedOf(rival, pace)); step(rival, slowed, pace); if (rival.d >= raceLength) rival.done = time; }
     }
     for (const c of cores) {
       if (!c.taken && Math.abs(c.d - player.d) < .9 && player.y < 1.8 && player.y > -1) { c.taken = true; c.mesh.setEnabled(false); player.cores++; sfx.power(); burst(dir * c.d, 1.2, '#c45bff'); }
@@ -863,9 +942,12 @@ function update(dt) {
     for (const p of pickups) {
       if (!p.taken && Math.abs(p.d - player.d) < .9 && player.y < 1.6 && player.y > -1) { p.taken = true; p.mesh.setEnabled(false); player.held = p.kind; sfx.power(); }
     }
-    if (player.d >= LENGTH) { player.done = time; finish(); }
+    if (player.d >= raceLength) { player.done = time; finish(); }
   }
-  for (const h of hazards) if (h.type === 'drone') { const y = 1.75 + Math.sin(clock * 3 + h.d) * .3; h.mesh.position.y = y; h.y0 = y - .35; h.y1 = y + .35; }
+  for (const h of hazards) if (h.type === 'drone') {
+    const y = 1.75 + Math.sin(clock * (2.6 + environmentSeed * 1.8) + h.d * (1 + environmentSeed)) * (.3 + environmentSeed * .22);
+    h.mesh.position.y = y; h.y0 = y - .35; h.y1 = y + .35;
+  }
   for (const g of gems) if (!g.taken) g.mesh.rotation.y += dt * 3;
   for (const p of pickups) p.mesh.rotation.y += dt * 2;
   for (const c of cores) { c.rings[0].rotation.x += dt * 2.4; c.rings[1].rotation.z += dt * 3.1; c.mesh.position.y = 1.15 + Math.sin(clock * 3 + c.d) * .14; }
@@ -886,7 +968,7 @@ function update(dt) {
   }
   space(dt);
   for (const s of streaks) {
-    s.setEnabled(state === 'race' && (player.boost > 0 || player.d > LENGTH * .5));
+    s.setEnabled(state === 'race' && (player.boost > 0 || player.d > raceLength * .5));
     s.position.x += -dir * (player.boost ? 45 : 14) * dt + dir * speedOf(player, 1) * dt * (state === 'race');
     if (Math.abs(s.position.x - cx) > W / 2) s.position.x = cx + dir * W / 2 * .98;
   }
@@ -908,7 +990,7 @@ function update(dt) {
   $('bp').disabled = !player.held;
   $('bp').textContent = player.held ? player.held.toUpperCase() : 'POWER';
   for (const [id, r] of [['me', player], ['foe', rival]]) {
-    const pct = Math.min(100, r.d / LENGTH * 100) + '%';
+    const pct = Math.min(100, r.d / raceLength * 100) + '%';
     $(id).style.right = dir < 0 ? pct : 'auto'; $(id).style.left = dir < 0 ? 'auto' : pct;
     $(id).style.marginLeft = '-6px';
   }

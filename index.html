@@ -26,7 +26,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
 #install{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;width:min(440px,92%);box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid #2ee6ff;background:#0b1430f5;font-size:13px;line-height:1.35}
 #install[hidden]{display:none}#install span{flex:1}
 #install button{font:700 13px system-ui;padding:8px 14px;border-radius:18px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}#install #yes{background:#ffd84a;border:0;color:#1b1400}
-#panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#070a1acc;text-align:center;padding:12px;overflow:auto}
+#panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(90deg,#070a1ad9,#070a1a99,#070a1ad9);text-align:center;padding:18px;overflow:auto}
 #panel[hidden]{display:none}
 h1{margin:0;font-size:30px;font-style:italic;font-weight:900;letter-spacing:2px;color:#e8f1ff;text-shadow:0 2px 0 #1b2a6b}h1 span{color:#ffbe26}
 #splash{position:absolute;inset:0;z-index:10;background:#050a24;cursor:pointer;transition:opacity .35s}#splash.gone{opacity:0;pointer-events:none}
@@ -34,15 +34,28 @@ h1{margin:0;font-size:30px;font-style:italic;font-weight:900;letter-spacing:2px;
 #splash b{position:absolute;right:7%;bottom:7%;padding:10px 22px;border-radius:24px;background:#050a24cc;border:1px solid #ffbe26;color:#fff;font-size:15px;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 p{margin:0;line-height:1.45;max-width:520px}
+.ready-card{width:min(660px,94vw);box-sizing:border-box;padding:22px 26px 26px;border:1px solid #2ee6ff66;border-radius:26px;background:linear-gradient(145deg,#101a3de8,#070b21e8);box-shadow:0 22px 70px #000b, inset 0 1px #ffffff22;transform:perspective(900px) rotateX(2deg)}
+.ready-card p{margin:8px auto 16px;color:#d8e7ff}
+.group{margin-top:12px;text-align:left}.group-label{font-size:11px;letter-spacing:2px;color:#63dfff;margin:0 0 7px 4px;text-transform:uppercase}
 .opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.opts button{font:600 13px system-ui;padding:7px 13px;border-radius:20px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}
-.opts button[aria-pressed=true]{background:#2ee6ff;color:#05121c}
-#go{font:700 17px system-ui;padding:11px 34px;border:0;border-radius:30px;background:#ffd84a;color:#1b1400}
-#shop{position:absolute;top:0;bottom:0;right:0;width:62%;box-sizing:border-box;padding:10px 14px;background:#070a1ae6;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.opts button{font:700 13px system-ui;padding:9px 14px;border-radius:14px;border:1px solid #2ee6ff88;background:#0b1430cc;color:#eafaff;box-shadow:0 4px 0 #020612;transition:transform .12s,background .12s}
+.opts button:active{transform:translateY(3px);box-shadow:0 1px 0 #020612}.opts button[aria-pressed=true]{background:linear-gradient(#35eaff,#159dbc);color:#05121c;border-color:#9dffff}
+#go{font:900 18px system-ui;letter-spacing:.4px;padding:13px 42px;margin-top:18px;border:0;border-radius:30px;background:linear-gradient(#ffe67b,#ffbd24);color:#1b1400;box-shadow:0 6px 0 #9a5b08,0 0 28px #ffd84a66}
+#shop{position:absolute;top:0;bottom:0;right:0;width:min(62%,900px);box-sizing:border-box;padding:28px 34px;background:linear-gradient(135deg,#070a1af2,#101a3de8);border-left:1px solid #2ee6ff55;box-shadow:-24px 0 70px #0008;backdrop-filter:blur(8px);overflow:auto;display:flex;flex-direction:column;gap:14px}
 #shop[hidden]{display:none}
 .shopping #hud,.shopping .pad,.shopping #install{display:none}
-#shop .opts{justify-content:flex-start;align-items:center;gap:6px}
-#shop b{width:52px;font-size:13px}
+#shop h2{margin:0;color:#eafaff;font-size:25px;letter-spacing:2px;font-style:italic;text-shadow:0 2px #182c75}
+#shop .shop-subtitle{margin:-8px 0 2px;color:#91b9d9;font-size:12px}
+#shop .opts{justify-content:flex-start;align-items:center;gap:8px}
+#shop .slot{padding:12px 0;border-top:1px solid #ffffff12}
+#shop .slot-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:#63dfff;text-transform:uppercase;letter-spacing:1.5px;font-size:11px}
+#shop .slot-head b{width:auto;font-size:11px}
+#shop .slot-head span{color:#88a0bd;text-transform:none;letter-spacing:0;font-size:11px}
+#shop .slot .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
+#shop .slot button{min-height:40px;text-align:left;font-size:12px;border-radius:12px;background:linear-gradient(145deg,#142551,#0b1430);box-shadow:0 3px 0 #030714,inset 0 1px #ffffff16}
+#shop .slot button:hover{transform:translateY(-2px);border-color:#8dffff;box-shadow:0 6px 12px #0008,inset 0 1px #ffffff24}
+#shop .slot button[aria-pressed=true]{background:linear-gradient(145deg,#39eaff,#158cae);color:#04131e;border-color:#baffff;box-shadow:0 0 18px #2ee6ff66}
+#shop .slot button.preview{outline:2px solid #ffd84a;outline-offset:2px}
 #name{font:600 14px system-ui;padding:6px 10px;border-radius:8px;border:1px solid #2ee6ff88;background:#0b1430;color:#eafaff;width:150px;user-select:text;-webkit-user-select:text}
 #done{align-self:flex-start;font:700 14px system-ui;padding:8px 24px;border:0;border-radius:20px;background:#ffd84a;color:#1b1400}
 #note{font-size:13px;color:#ffd84a;min-height:18px}
@@ -62,16 +75,17 @@ p{margin:0;line-height:1.45;max-width:520px}
 <div id="count"></div>
 <div id="tip"></div>
 <button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button>
-<div id="panel"><h1>REVIVED <span>RUNNER</span></h1>
-<p id="msg">Beat the orange rival to the gate. Tap JUMP twice to double jump.<br>SMASH breaks blocks. Tap SLIDE on a green hatch to take a shortcut.<br>Grab a purple Chrono Core, then tap SLOW to put your rival in slow motion.</p>
-<div class="opts" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
-<div class="opts"><button id="open">My runner</button><button id="vs">Rival: bot</button><button id="mute">Sound: on</button></div>
-<button id="go">Start race</button></div>
+<div id="panel"><div class="ready-card"><h1>REVIVED <span>RUNNER</span></h1>
+<p id="msg">Beat the rival to the gate. JUMP twice for a double jump, SLIDE at green hatches, and SMASH orange blocks.</p>
+<div class="group"><div class="group-label">Difficulty</div><div class="opts" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div></div>
+<div class="group"><div class="group-label">Race options</div><div class="opts"><button id="open">My runner</button><button id="vs">Rival: Bot</button><button id="mute">Sound: on</button></div></div>
+<button id="go">Start race</button></div></div>
 <div id="shop" hidden>
+<h2>RUNNER LAB</h2><div class="shop-subtitle">Preview a loadout, unlock new parts with gems, and make your runner unmistakable.</div>
 <div class="opts"><input id="name" maxlength="14" placeholder="Runner name" aria-label="Runner name"><span id="rank"></span></div>
-<div class="opts" id="suit"><b>Suit</b></div>
-<div class="opts" id="helmet"><b>Head</b></div>
-<div class="opts" id="trail"><b>Trail</b></div>
+<section class="slot" id="suit"><div class="slot-head"><b>Suit</b><span>colour and armour finish</span></div><div class="opts"></div></section>
+<section class="slot" id="helmet"><div class="slot-head"><b>Head</b><span>helmet silhouette</span></div><div class="opts"></div></section>
+<section class="slot" id="trail"><div class="slot-head"><b>Trail</b><span>race VFX</span></div><div class="opts"></div></section>
 <div id="note"></div>
 <div id="cloud" style="font-size:11px;opacity:.65"></div>
 <button id="done">Done</button>
