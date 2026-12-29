@@ -1,8 +1,8 @@
 // Bump the version when files change
-const CACHE = 'neon-exile-v7';
+const CACHE = 'neon-exile-v8';
 const FILES = ['./', 'index.html', 'game.js', 'babylon.js', 'supabase.js', 'cloud.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n))))));
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   // Never cache or intercept calls to the database
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;

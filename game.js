@@ -5,7 +5,9 @@ const scene = new B.Scene(engine);
 scene.clearColor = new B.Color4(.027, .039, .1, 1);
 scene.fogMode = B.Scene.FOGMODE_LINEAR; scene.fogStart = 22; scene.fogEnd = 75;
 scene.fogColor = new B.Color3(.027, .039, .1);
-new B.HemisphericLight('h', new B.Vector3(-.3, 1, -.7), scene).intensity = .95;
+const hemi = new B.HemisphericLight('h', new B.Vector3(-.3, 1, -.7), scene);
+hemi.intensity = .72; hemi.groundColor = new B.Color3(.22, .16, .42);
+new B.DirectionalLight('sun', new B.Vector3(.5, -.6, .65), scene).intensity = .65;
 const camera = new B.FreeCamera('cam', new B.Vector3(0, 3.6, -15), scene);
 camera.fovMode = B.Camera.FOVMODE_HORIZONTAL_FIXED; camera.fov = 1.45 * .66;
 
@@ -20,6 +22,7 @@ function mat(hex, glow = .25, alpha = 1) {
   if (!mats[key]) {
     const m = new B.StandardMaterial(key, scene), c = B.Color3.FromHexString(hex);
     m.diffuseColor = c; m.emissiveColor = c.scale(glow); m.specularColor = B.Color3.Black(); m.alpha = alpha;
+    m.neon = glow >= .9 && alpha === 1;
     mats[key] = m;
   }
   return mats[key];
@@ -31,6 +34,23 @@ function place(mesh, x, y, z, m, parent) {
 const box = (w, h, d, x, y, z, m, p) => place(B.MeshBuilder.CreateBox('b', { width: w, height: h, depth: d }, scene), x, y, z, m, p);
 const ball = (s, x, y, z, m, p) => place(B.MeshBuilder.CreateSphere('s', { diameter: s, segments: 8 }, scene), x, y, z, m, p);
 const cap = (h, r, x, y, z, m, p) => place(B.MeshBuilder.CreateCapsule('c', { height: h, radius: r, tessellation: 8, capSubdivisions: 3 }, scene), x, y, z, m, p);
+
+// Soft glow around neon parts only
+const halo = new B.GlowLayer('glow', scene, { mainTextureFixedSize: 256, blurKernelSize: 24 });
+halo.intensity = .65;
+halo.customEmissiveColorSelector = (mesh, sub, m, out) => {
+  const e = m && m.neon ? m.emissiveColor : null;
+  out.set(e ? e.r : 0, e ? e.g : 0, e ? e.b : 0, e ? 1 : 0);
+};
+function gloss(name, hex, glow, shine = .5, alpha = 1) {
+  const m = new B.StandardMaterial(name, scene), c = B.Color3.FromHexString(hex);
+  m.diffuseColor = c; m.emissiveColor = c.scale(glow); m.alpha = alpha;
+  m.specularColor = new B.Color3(shine, shine, shine); m.specularPower = 48;
+  return m;
+}
+const tube = (h, d, x, y, z, m, p, sides = 12, top = d) => place(B.MeshBuilder.CreateCylinder('t', { height: h, diameterBottom: d, diameterTop: top, tessellation: sides }, scene), x, y, z, m, p);
+const ring = (d, t, x, y, z, m, p) => place(B.MeshBuilder.CreateTorus('r', { diameter: d, thickness: t, tessellation: 20 }, scene), x, y, z, m, p);
+const orb = (s, x, y, z, m, p, seg = 16) => place(B.MeshBuilder.CreateSphere('o', { diameter: s, segments: seg }, scene), x, y, z, m, p);
 
 // Seeded random so every race runs the same course
 let seed = 626;
@@ -62,21 +82,77 @@ function pad(d, y) {
   box(1.5, .16, 2.2, d, y + .08, .2, mat('#ff8a1f', .9), world);
   for (let i = 0; i < 3; i++) box(.9 - i * .25, .1, .08, d, y + .35 + i * .22, -.9, mat('#ff8a1f', 1), world);
 }
+// Lit windows for the towers, painted once
+function windows(colour) {
+  const t = new B.DynamicTexture('win', { width: 64, height: 128 }, scene, true), c = t.getContext();
+  c.fillStyle = '#000'; c.fillRect(0, 0, 64, 128);
+  for (let y = 4; y < 124; y += 9) for (let x = 3; x < 62; x += 10) {
+    if (Math.random() > .62) continue;
+    c.fillStyle = Math.random() < .82 ? colour : '#ffe7a8'; c.fillRect(x, y, 5, 4);
+  }
+  t.update(); t.wrapU = t.wrapV = 1; t.uScale = 2;
+  const m = new B.StandardMaterial('tower', scene);
+  m.diffuseColor = B.Color3.FromHexString('#1b2150'); m.emissiveColor = B.Color3.Black(); m.emissiveTexture = t;
+  m.specularColor = new B.Color3(.25, .25, .4);
+  return m;
+}
+// City behind the track and the structure holding it up. Everything here is fixed, so it is merged to stay fast
+function scenery(end) {
+  seed = 2077;
+  const parts = new Map(); // one bucket per material and stretch of track
+  const keep = mesh => {
+    const key = mesh.material.name + '|' + Math.floor(mesh.position.x / 90);
+    if (!parts.has(key)) parts.set(key, []);
+    parts.get(key).push(mesh);
+    return mesh;
+  };
+  const skins = ['#3fbfff', '#b36bff', '#4dffc8'].map(windows);
+  const hull = mat('#202a5e', .3), steel = mat('#3a4785', .25);
+  const neon = [mat('#2ee6ff', .95), mat('#a24bff', .95), mat('#ff4ad2', .95)];
+  [[10, -.4, 2.4, 8], [20, .4, 3.8, 10], [34, 1, 5.5, 13]].forEach(([z, low, range, gap], layer) => {
+    for (let d = -40; d < end + 40; d += gap + rnd() * 4) {
+      const h = low + rnd() * range, w = 2 + rnd() * 2.4, kind = Math.floor(rnd() * 4), base = -7, tall = h - base;
+      const skin = skins[Math.floor(rnd() * 3)], glow = neon[Math.floor(rnd() * 3)], zz = z + rnd() * 3;
+      keep(tube(tall, w, d, base + tall / 2, zz, skin, world, kind === 1 ? 6 : 14, kind === 2 ? w * .55 : w));
+      const tw = kind === 2 ? w * .55 : w;
+      keep(ring(tw + .08, .09, d, h - .05, zz, glow, world));
+      if (kind === 0) keep(orb(tw * .96, d, h, zz, hull, world, 10)); // dome
+      else if (kind === 1) { keep(tube(1.6, .12, d, h + .8, zz, steel, world, 6)); keep(orb(.24, d, h + 1.65, zz, glow, world, 6)); }
+      else if (kind === 2) { keep(tube(1.2, tw, d, h + .6, zz, hull, world, 14, 0)); }
+      else keep(ring(w + 1.1, .16, d, h - 1.4, zz, glow, world));
+      if (layer === 0 && rnd() < .4) { const pipe = tube(gap, .22, d + gap / 2, -.2 + rnd(), zz, steel, world, 8); pipe.rotation.z = Math.PI / 2; keep(pipe); }
+    }
+  });
+  // Deck plating, guard lights and the frame underneath
+  for (let d = -30; d < end; d += 4) {
+    keep(box(.06, .012, 4.9, d, .006, .8, mat('#0d1230', .3), world));
+    keep(box(1.6, .014, .09, d + 2, .008, -.95, mat('#2ee6ff', .5), world));
+    keep(box(1.6, .014, .09, d + 2, .008, 2.5, mat('#a24bff', .5), world));
+    keep(box(.14, .7, .14, d, .35, 3.15, steel, world));
+    keep(orb(.17, d, .74, 3.15, neon[1], world, 6));
+  }
+  const bar = tube(end + 60, .09, end / 2 - 20, .6, 3.15, steel, world, 6); bar.rotation.z = Math.PI / 2;
+  for (let d = -24; d < end; d += 12) {
+    if (shortcuts.some(s => d > s.d0 - 8 && d < s.d1 + 8)) continue;
+    for (const side of [-1, 1]) { const strut = box(.16, 3.2, .16, d + side * 1.1, -2.2, 1.2, steel, world); strut.rotation.z = side * .7; keep(strut); }
+    keep(tube(.8, 1, d, -3.6, 1.2, hull, world, 12, .6));
+    keep(tube(.7, .1, d, -4.35, 1.2, neon[0], world, 10, .55));
+  }
+  for (const list of parts.values()) {
+    const parent = list[0].parent, m = list[0].material;
+    list.forEach(x => x.parent = null); // world sits at the origin, so positions stay the same
+    const one = list.length > 1 ? B.Mesh.MergeMeshes(list, true, true) : list[0];
+    one.material = m; one.parent = parent; one.isPickable = false;
+  }
+}
 function buildWorld() {
   seed = 626;
   const end = LENGTH + 40, mid = end / 2 - 20;
   box(end + 60, 1, 5, mid, -.5, .8, mat('#151f45'), world);
   box(end + 60, .1, .1, mid, 0, -1.7, mat('#2ee6ff', 1), world);
   for (let d = -30; d < end; d += 4) box(.15, .7, .05, d, -.6, -1.73, mat('#a24bff', .8), world);
-  const tones = ['#2a1a55', '#12344f', '#1d2560'];
-  [[9, 5], [18, 9], [32, 14]].forEach(([z, tall], layer) => {
-    for (let d = -40; d < end + 30; d += 5 + layer * 2 + rnd() * 3) {
-      const h = 2 + rnd() * tall, w = 2 + rnd() * 2.5;
-      box(w, h + 6, 2, d, h / 2 - 3, z, mat(tones[layer], .45), world);
-      box(w, .12, 2.05, d, h, z, mat(rnd() < .5 ? '#a24bff' : '#2ee6ff', .9), world);
-      if (layer < 2) for (let y = 1; y < h - .5; y += 1.4) box(w * .6, .1, .05, d, y, z - 1.03, mat('#5b7cff', .7), world);
-    }
-  });
+  scenery(end);
+  seed = 712017690; // the course starts here, so scenery changes never move the obstacles
   let d = 34, since = 0, n = 0, sections = 0, covered = 0; // covered: distance up to which raised lines run overhead
   while (d < LENGTH - 30) {
     if (++since > 3 && d > covered + 10 && d < LENGTH - 75 && !shortcuts.some(s => d + 62 > s.d0 - 12 && d - 8 < s.d1 + 12)) {
@@ -109,6 +185,10 @@ function buildWorld() {
     if (type === 'drone') {
       h.mesh = ball(.75, d, 1.75, 0, mat('#ff6a3d', .8), world);
       box(1.3, .08, .3, 0, .28, 0, mat('#ffffff', .6), h.mesh);
+    }
+    if (type === 'low' || type === 'wall' || type === 'high') for (const z of [-1.48, 1.48]) {
+      const post = tube(h.y1 - h.y0 + .18, .22, 0, 0, z, mat('#c8d4ff', .25), h.mesh, 10);
+      orb(.26, 0, (h.y1 - h.y0) / 2 + .16, z, mat(type === 'high' ? '#ffd84a' : type === 'wall' ? '#c884ff' : '#ff3d6e', 1), h.mesh, 8);
     }
     hazards.push(h);
     if (!under) for (let i = -2; i <= 2; i++) gem(d + i * 1.1, type === 'high' ? .5 : 2.6 - i * i * .28);
@@ -179,24 +259,71 @@ function pickup(d, kind) {
 function joint(x, y, parent) {
   const n = new B.TransformNode('j', scene); n.parent = parent; n.position.set(x, y, 0); return n;
 }
+// An astronaut: pressure suit, glass helmet with a face inside, and a jet pack
+const suitMetal = gloss('metal', '#cdd6ee', .18, .7), suitDark = gloss('dark', '#2a3154', .2, .25);
+const glass = gloss('glass', '#9fdcff', .1, 1, .2), face = gloss('face', '#a9714f', .22, .12), hair = gloss('hair', '#1c1210', .1, .1);
+glass.backFaceCulling = true;
 function makeRunner(color, z) {
-  const root = joint(0, 0, null), body = joint(0, 0, root), suit = mat(color, .4), dark = mat('#2b3970', .35), white = mat('#ffffff', .9);
+  const root = joint(0, 0, null), body = joint(0, 0, root), suit = mat(color, .4), white = mat('#ffffff', .9);
+  const cloth = gloss('cloth' + z, '#eef2ff', .16, .3);
+  cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), B.Color3.FromHexString(color), .16);
+  cloth.emissiveColor = cloth.diffuseColor.scale(.16);
   const hips = joint(0, .98, body), torso = joint(0, 0, hips);
-  cap(.82, .24, 0, .43, 0, suit, torso);
-  ball(.42, 0, 1.04, .03, suit, torso);
-  box(.34, .11, .16, 0, 1.07, .18, white, torso);
-  box(.3, .42, .16, 0, .5, -.27, dark, torso);
-  const limb = (x, y, parent, upper, lower, m1, m2) => {
+  orb(.44, 0, .03, 0, cloth, hips).scaling.set(1, .72, .82);
+  ring(.4, .085, 0, .14, 0, suit, torso).scaling.z = .85;
+  cap(.74, .235, 0, .44, 0, cloth, torso).scaling.set(1.08, 1, .84);
+  orb(.54, 0, .6, 0, cloth, torso).scaling.set(1.08, .8, .78);
+  // Chest control unit
+  box(.27, .2, .07, 0, .52, .215, suitDark, torso);
+  [['#4dffb0', -.075], ['#ffd84a', 0], ['#ff3d6e', .075]].forEach(([c, x]) => orb(.045, x, .56, .255, mat(c, 1), torso, 6));
+  box(.18, .03, .02, 0, .47, .255, suit, torso);
+  for (const x of [-.13, .13]) box(.07, .3, .04, x, .66, .2, suit, torso).rotation.x = -.18;
+  ring(.34, .075, 0, .81, 0, suitMetal, torso);
+  // Head inside the helmet
+  orb(.29, 0, 1.03, .03, face, torso);
+  orb(.3, 0, 1.075, -.005, hair, torso).scaling.set(1.02, .78, 1);
+  for (const x of [-.055, .055]) orb(.034, x, 1.045, .168, suitDark, torso, 6);
+  box(.07, .014, .02, 0, .965, .165, suitDark, torso);
+  const shell = place(B.MeshBuilder.CreateSphere('shell', { diameter: .55, segments: 20, slice: .64, sideOrientation: B.Mesh.DOUBLESIDE }, scene), 0, 1.04, 0, cloth, torso);
+  shell.rotation.x = -Math.PI / 2;
+  orb(.53, 0, 1.04, 0, glass, torso, 20);
+  ring(.49, .045, 0, 1.04, .115, suit, torso).rotation.x = Math.PI / 2;
+  for (const x of [-.285, .285]) { tube(.06, .13, x, 1.04, 0, suitMetal, torso).rotation.z = Math.PI / 2; orb(.05, x * 1.13, 1.04, 0, white, torso, 6); }
+  // Jet pack with two tanks; flames show while airborne or boosting
+  box(.42, .52, .2, 0, .5, -.29, suitMetal, torso);
+  box(.3, .06, .03, 0, .66, -.4, suit, torso);
+  const flames = [-.13, .13].map(x => {
+    cap(.56, .085, x, .52, -.42, cloth, torso);
+    ring(.18, .028, x, .62, -.42, suit, torso);
+    tube(.1, .13, x, .2, -.4, suitDark, torso, 10, .08);
+    const f = joint(x, .15, torso); f.position.z = -.4;
+    tube(.4, .02, 0, -.2, 0, mat('#59d8ff', 1), f, 10, .13);
+    tube(.22, .01, 0, -.11, 0, mat('#ffffff', 1), f, 8, .08);
+    return f;
+  });
+  const limb = (x, y, parent, len, r, endPart) => {
     const a = joint(x, y, parent);
-    cap(upper + .1, .11, 0, -upper / 2, 0, m1, a);
-    const b = joint(0, -upper, a);
-    cap(lower + .08, .09, 0, -lower / 2, 0, m2, b);
+    orb(r * 2.35, 0, 0, 0, cloth, a, 10);
+    cap(len + .08, r, 0, -len / 2, 0, cloth, a);
+    ring(r * 2.05, .035, 0, -len * .55, 0, suit, a);
+    const b = joint(0, -len, a);
+    orb(r * 2.1, 0, 0, 0, suitDark, b, 10);
+    cap(len + .04, r * .9, 0, -len / 2, 0, cloth, b);
+    endPart(b, len, r);
     return [a, b];
   };
-  const legs = [-.15, .15].map(x => { const l = limb(x, 0, hips, .48, .48, dark, dark); box(.18, .11, .34, 0, -.48, .08, suit, l[1]); return l; });
-  const arms = [-.32, .32].map(x => limb(x, .74, torso, .36, .36, suit, dark));
+  const legs = [-.15, .15].map(x => limb(x, 0, hips, .48, .125, (b, len, r) => {
+    tube(.14, r * 2.15, 0, -len + .1, 0, suitMetal, b);
+    box(.21, .13, .3, 0, -len, .06, suit, b);
+    orb(.21, 0, -len, .2, suit, b, 8).scaling.set(1, .62, 1);
+    box(.23, .045, .42, 0, -len - .075, .085, suitDark, b);
+  }));
+  const arms = [-.33, .33].map(x => limb(x, .7, torso, .36, .095, (b, len) => {
+    ring(.19, .045, 0, -len + .07, 0, suit, b);
+    orb(.17, 0, -len - .02, .01, suitDark, b, 10).scaling.set(.9, 1.1, 1);
+  }));
   const bubble = ball(2.3, 0, 1.1, 0, mat('#4aa8ff', .8, .22), root);
-  return { root, body, hips, torso, legs, arms, bubble, z, phase: z };
+  return { root, body, hips, torso, legs, arms, bubble, cloth, flames, z, phase: z };
 }
 const player = makeRunner('#2ee6ff', -.45), rival = makeRunner('#ff9b2e', 1.15);
 
@@ -218,19 +345,21 @@ const rank = () => RANKS.reduce((n, [need], i) => profile.total >= need ? i : n,
 const item = (slot, name) => ITEMS[slot].find(i => i[0] === name) || ITEMS[slot][0];
 
 const skin = new B.StandardMaterial('skin', scene);
-skin.specularColor = B.Color3.Black();
+skin.specularColor = new B.Color3(.4, .4, .4);
 const plain = mat('#2ee6ff', .4);
 player.root.getChildMeshes(false).forEach(m => { if (m.material === plain) m.material = skin; });
-const fin = box(.07, .24, .42, 0, 1.3, -.02, skin, player.torso);
+const fin = box(.07, .24, .42, 0, 1.33, -.02, skin, player.torso);
 const antennae = [-.11, .11].map(x => { const a = box(.035, .3, .035, x, 1.34, 0, skin, player.torso); ball(.09, 0, .17, 0, mat('#ffffff', 1), a); return a; });
 // Rank upgrades everyone can see: glowing seams, then armour, then an aura
-const seams = [-.14, .14].map(x => box(.04, .5, .03, x, .46, .24, mat('#ffffff', 1), player.torso));
-const armour = [-.34, .34].map(x => ball(.3, x, .78, 0, mat('#ffd84a', .6), player.torso));
+const seams = [-.14, .14].map(x => box(.035, .34, .025, x * 1.45, .4, .19, mat('#ffffff', 1), player.torso));
+const armour = [-.34, .34].map(x => ball(.27, x * 1.05, .77, 0, mat('#ffd84a', .6), player.torso));
 const aura = place(B.MeshBuilder.CreateTorus('a', { diameter: 1.4, thickness: .05, tessellation: 32 }, scene), 0, .08, 0, mat('#ffd84a', 1), player.root);
 
 function wear(look = profile) {
   const c = B.Color3.FromHexString(item('suit', look.suit)[2]);
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
+  player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .16);
+  player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.16);
   fin.setEnabled(look.helmet === 'Fin');
   antennae.forEach(a => a.setEnabled(look.helmet === 'Antennae'));
   seams.forEach(m => m.setEnabled(rank() >= 1));
@@ -304,9 +433,90 @@ function burst(x, y, color) {
     s.v.set(Math.random() * 8 - 4, Math.random() * 6, Math.random() * 2 - 1);
   }
 }
+// Deep space: painted nebula far back, then planets, a station, asteroids and ships in 3D
+let art = 7;
+const pick_ = () => (art = art * 48271 % 2147483647) / 2147483647;
+function paint(w, h, draw) {
+  const t = new B.DynamicTexture('paint', { width: w, height: h }, scene, true);
+  draw(t.getContext(), w, h); t.update();
+  return t;
+}
+function glowSpot(c, x, y, r, colour) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, colour); g.addColorStop(1, colour.slice(0, 7) + '00');
+  c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+const backdrop = new B.Layer('bg', null, scene, true);
+backdrop.texture = paint(1024, 512, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#03040f'); g.addColorStop(.5, '#0c0b2c'); g.addColorStop(.78, '#1d1145'); g.addColorStop(1, '#070a1a');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (const [x, y, r, col] of [[180, 140, 230, '#6a2fb055'], [330, 190, 180, '#1e6ea855'], [700, 90, 260, '#8a2a7a40'], [860, 250, 200, '#2540b050'], [520, 300, 320, '#3b1d7045']]) {
+    for (let i = 0; i < 14; i++) glowSpot(c, x + (pick_() - .5) * r, y + (pick_() - .5) * r * .5, r * (.2 + pick_() * .35), col.slice(0, 7) + '1c');
+    glowSpot(c, x, y, r, col);
+  }
+  for (let i = 0; i < 520; i++) {
+    const x = pick_() * w, y = pick_() * h * .85, s = pick_() < .93 ? 1 : 2;
+    c.fillStyle = `rgba(215,232,255,${.25 + pick_() * .75})`; c.fillRect(x, y, s, s);
+    if (i % 60 === 0) glowSpot(c, x, y, 9, '#bfe0ff88');
+  }
+});
 const sky = joint(0, 0, null);
-for (let i = 0; i < 70; i++) { const s = box(.1, .1, .1, Math.random() * 80 - 40, 3 + Math.random() * 20, 45, mat('#cfe4ff', 1), sky); s.applyFog = false; }
-ball(8, 14, 13, 50, mat('#7b4bd6', .6), sky).applyFog = false;
+const far = mesh => { mesh.applyFog = false; return mesh; };
+function globe(size, x, y, z, draw, glow) {
+  const m = new B.StandardMaterial('globe', scene);
+  m.diffuseTexture = paint(512, 256, draw); m.specularColor = B.Color3.Black(); m.emissiveColor = B.Color3.FromHexString(glow);
+  return far(orb(size, x, y, z, m, sky, 32));
+}
+const planet = globe(13, 15, 7, 55, (c, w, h) => {
+  const tones = ['#5b3fa8', '#8a5cd0', '#3d6fc4', '#c27ad8', '#4a3590', '#70a8e8'];
+  for (let y = 0; y < h;) { const band = 6 + pick_() * 24; c.fillStyle = tones[Math.floor(pick_() * tones.length)]; c.fillRect(0, y, w, band + 1); y += band; }
+  for (let i = 0; i < 90; i++) glowSpot(c, pick_() * w, pick_() * h, 8 + pick_() * 30, '#ffffff1e');
+}, '#150c30');
+for (const [d, t, a] of [[18.5, .5, .5], [21, 1.1, .3]]) {
+  const r = far(ring(d, t, 0, 0, 0, mat('#b9a6ff', .7, a), planet));
+  r.scaling.y = .08; r.rotation.set(.22, 0, -.3);
+}
+globe(3.4, -4, 10.5, 50, (c, w, h) => {
+  c.fillStyle = '#9aa3bd'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) { c.fillStyle = pick_() < .5 ? '#7b849f' : '#b4bcd2'; c.beginPath(); c.arc(pick_() * w, pick_() * h, 3 + pick_() * 20, 0, 7); c.fill(); }
+}, '#14172a');
+const station = joint(-17, 8, sky); station.position.z = 46; station.rotation.x = -1.15;
+const wheel = joint(0, 0, station);
+far(ring(6, .55, 0, 0, 0, gloss('hull', '#aeb9dc', .2, .6), wheel));
+far(ring(6.6, .08, 0, 0, 0, mat('#2ee6ff', 1), wheel));
+far(tube(1.6, 1.5, 0, 0, 0, suitMetal, wheel, 14));
+for (let i = 0; i < 4; i++) { const s = far(box(5.8, .14, .14, 0, 0, 0, suitMetal, wheel)); s.rotation.y = i * Math.PI / 4; }
+// Drifting rocks and passing ships, each sliding past at its own depth
+const rock = gloss('rock', '#4a4468', .12, .15);
+const drifters = Array.from({ length: 14 }, (_, i) => {
+  const m = B.MeshBuilder.CreatePolyhedron('rk', { type: 2 + i % 2, size: .25 + pick_() * .6 }, scene);
+  m.material = rock; m.scaling.set(1.3, .8, 1);
+  return { m, x: pick_() * 70 - 35, y: 4.5 + pick_() * 6, z: 22 + pick_() * 14, rate: .12 + pick_() * .2, spin: pick_() - .5 };
+});
+const ships = [[12, 8.5, 30, 6], [-20, 6.5, 40, -3.5], [30, 10.5, 44, 4.5]].map(([x, y, z, v]) => {
+  const n = joint(x, y, null); n.position.z = z;
+  cap(2.2, .28, 0, 0, 0, suitMetal, n).rotation.z = Math.PI / 2;
+  box(.7, .07, 1.7, -.3, -.05, 0, suitDark, n);
+  orb(.34, .55 * Math.sign(v), .18, 0, mat('#2ee6ff', .9), n, 8);
+  const jet = tube(1.6, .02, -1.9 * Math.sign(v), 0, 0, mat('#ff9b2e', 1), n, 8, .34);
+  jet.rotation.z = -Math.sign(v) * Math.PI / 2;
+  return { n, x, v };
+});
+function space(dt) {
+  sky.position.x = cx;
+  wheel.rotation.y += dt * .22; planet.rotation.y += dt * .02;
+  for (const r of drifters) {
+    r.x -= dt * r.rate * (state === 'race' ? speedOf(player, 1) : 1);
+    if (r.x < -38) r.x += 76;
+    r.m.position.set(cx + r.x, r.y, r.z); r.m.rotation.x += dt * r.spin; r.m.rotation.y += dt * r.spin * .7;
+  }
+  for (const s of ships) {
+    s.x += s.v * dt;
+    if (Math.abs(s.x) > 55) s.x = -55 * Math.sign(s.v);
+    s.n.position.x = cx + s.x;
+  }
+}
 const streaks = Array.from({ length: 16 }, () => box(2, .03, .03, Math.random() * W - W / 2, .5 + Math.random() * 5, 2 + Math.random() * 3, mat('#8fdcff', .9, .45)));
 
 // Synthesised sound
@@ -492,10 +702,12 @@ function step(r, dt, pace) {
 }
 function draw(r, dt) {
   r.root.position.set(dir * r.d, r.y, r.z);
-  r.root.rotation.y = dir * Math.PI / 2;
+  r.root.rotation.y = dir * (Math.PI / 2 + .34); // turned a little toward us
   const running = state === 'race' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
   if (running) r.phase += dt * speedOf(r, 1) * 1.15;
   const s = running ? Math.sin(r.phase) : 0;
+  const thrust = air || r.boost > 0;
+  r.flames.forEach((f, i) => { f.setEnabled(thrust); f.scaling.y = (r.boost ? 1.5 : 1) * (.8 + Math.sin(clock * 37 + i * 2) * .2); });
   r.hips.position.y = sliding ? .38 : .98 + (running && !air ? Math.abs(Math.cos(r.phase)) * .09 : 0);
   r.torso.rotation.x = sliding ? -1.15 : r.stun ? -.35 : running ? .28 : .05;
   r.legs.forEach(([hip, knee], i) => {
@@ -579,8 +791,8 @@ function update(dt) {
   if (state === 'shop') cx = 0;
   shake = Math.max(0, shake - dt);
   lift += ((player.y < 0 ? player.y * .9 : Math.max(0, player.y - 1) * .7) - lift) * Math.min(1, dt * 6);
-  camera.position.set(cx + (Math.random() - .5) * shake, 2.7 + lift + (Math.random() - .5) * shake, -16);
-  camera.rotation.set(.085, 0, 0);
+  camera.position.set(cx + (Math.random() - .5) * shake, 3.15 + lift + (Math.random() - .5) * shake, -16);
+  camera.rotation.set(.112, 0, 0);
   drawTail(dt);
   const shopping = state === 'shop';
   rival.root.scaling.setAll(shopping ? 0 : 1);
@@ -588,7 +800,7 @@ function update(dt) {
     camera.position.set(1.5, 1.9, -7); camera.rotation.set(.1, 0, 0);
     player.root.rotation.y = 2.5 + Math.sin(clock) * .5; // turn to show the runner
   }
-  sky.position.x = cx;
+  space(dt);
   for (const s of streaks) {
     s.setEnabled(state === 'race' && (player.boost > 0 || player.d > LENGTH * .5));
     s.position.x += -dir * (player.boost ? 45 : 14) * dt + dir * speedOf(player, 1) * dt * (state === 'race');
