@@ -36,4 +36,6 @@ for an unowned lower-cost artifact.
 
 Play live: one player creates a room and shares the 4-letter code or invite link; 2 to 4 players race on the host's difficulty and distance. It uses Supabase Realtime broadcast and presence, so it needs no tables. `live.js` holds it.
 
+`artifacts.js` holds what each artifact does in a race and how it looks. Best times and the "My best" ghost are kept separately for each race distance.
+
 `game.js` holds the game and `cloud.js` the online saving. Change the cache name in `sw.js` after every update.

@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(index.html|game.js|cloud.js|live.js|install.js|sw.js)",
+      "source": "/(index.html|game.js|artifacts.js|cloud.js|live.js|install.js|sw.js)",
       "headers": [
         { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, proxy-revalidate" }
       ]

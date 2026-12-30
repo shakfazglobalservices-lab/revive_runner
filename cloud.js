@@ -12,7 +12,10 @@
   let uid = null, ready = false, busy = false, timer = 0, channel = null, catalogChannel = null;
 
   const read = key => { try { return +localStorage.getItem(key) || 0; } catch { return 0; } };
-  const bests = () => Object.fromEntries(Object.keys(LEVELS).map(l => [l, read('ne4-best-' + l)]).filter(e => e[1]));
+  // One short text per difficulty, "time,time,time,time" in distance order, so it fits the column's size limit
+  const bests = () => Object.fromEntries(Object.keys(LEVELS)
+    .map(l => [l, RACE_LENGTHS.map(len => { const t = read(bestKey(l, len)); return t ? +t.toFixed(1) : ''; }).join(',')])
+    .filter(e => /\d/.test(e[1])));
   const fail = error => {
     console.warn('Cloud save:', error);
     const why = error.code === 'anonymous_provider_disabled' ? 'guest sign-in is not switched on'
@@ -25,9 +28,12 @@
   // The newer copy wins; best times keep the faster of the two
   function merge(row, force = false) {
     if (!row) return;
-    for (const [level, time] of Object.entries(row.best || {})) {
-      const mine = read('ne4-best-' + level);
-      if (LEVELS[level] && time > 0 && (!mine || time < mine)) try { localStorage.setItem('ne4-best-' + level, time); } catch {}
+    for (const [level, times] of Object.entries(row.best || {})) {
+      if (!LEVELS[level] || typeof times !== 'string') continue; // older single times mixed all distances
+      times.split(',').forEach((value, i) => {
+        const len = RACE_LENGTHS[i], time = +value, mine = len && read(bestKey(level, len));
+        if (len && time > 0 && (!mine || time < mine)) try { localStorage.setItem(bestKey(level, len), time); } catch {}
+      });
     }
     if (!force && row.saved_at <= (profile.saved_at || 0)) return;
     for (const f of FIELDS) if (row[f] !== undefined && row[f] !== null) profile[f] = row[f];
@@ -93,7 +99,7 @@
       const { data: row, error } = await db.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (error) throw error;
       if (row) merge(row);
-      const { data: revived } = await db.from('revived_records').select('time,replay').eq('approved', true).order('time', { ascending: true }).limit(1).maybeSingle();
+      const { data: revived } = await db.from('revived_records').select('time,replay,race_length').eq('approved', true).order('time', { ascending: true }).limit(1).maybeSingle();
       window.setRevivedRecord?.(revived || null);
       ready = true;
       subscribe();

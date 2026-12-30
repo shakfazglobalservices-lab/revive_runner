@@ -21,29 +21,24 @@ canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
 #me{background:#2ee6ff}#foe{background:#ff9b2e}
 .pad{position:absolute;bottom:12px;width:74px;height:74px;border-radius:50%;border:2px solid #2ee6ff88;background:#0b1430aa;color:#eafaff;font:700 13px system-ui;touch-action:none}
 #bj{right:16px}#bm{right:104px;border-color:#f0a348aa}#bs{left:16px}#bp{left:104px;border-color:#ffd84a88}#bp:disabled{opacity:.3}
-#artifact-controls{position:absolute;left:50%;bottom:102px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:9px;width:max-content;max-width:calc(100vw - 220px);perspective:700px;z-index:2}
-.artifact-control{width:92px;min-height:66px;padding:7px 6px;border:1px solid #c45bffcc;border-radius:15px;background:linear-gradient(145deg,#32116bcc,#0b1430e8);color:#f4eaff;box-shadow:0 5px 0 #160a2d,0 0 18px #c45bff44,inset 0 1px #ffffff2b;font:800 10px system-ui;transform:rotateY(-5deg);transition:transform .12s,filter .12s,opacity .12s;touch-action:none}
-.artifact-control:hover{transform:translateY(-3px) rotateY(-5deg);filter:brightness(1.25)}.artifact-control:active{transform:translateY(4px) rotateY(-5deg);box-shadow:0 1px 0 #160a2d}.artifact-control .artifact-glyph{display:block;color:#ffd15c;font-size:21px;line-height:22px}.artifact-control .artifact-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.artifact-control .artifact-level{display:block;color:#bba8dd;font-size:9px;margin-top:2px}.artifact-control.spent{opacity:.34;filter:grayscale(.8);box-shadow:0 2px 0 #160a2d}.artifact-control.spent .artifact-level{color:#ff9b9b}
 #bc{right:16px;bottom:96px;border-color:#c45bff;background:#2a1050cc}#bc[hidden]{display:none}#bc:disabled{opacity:.7}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff,#c45bff 60%,#2a0a55)}#flash.go{animation:flash .6s ease-out}
+@keyframes flash{0%{opacity:.9}100%{opacity:0}}
+#fxbanner{position:absolute;left:50%;top:46px;transform:translate(-50%,-6px);white-space:nowrap;padding:7px 18px;border-radius:20px;background:#12082ee6;border:1px solid #c45bff;font:800 13px system-ui;letter-spacing:.5px;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;z-index:3}
+#fxbanner.show{opacity:1;transform:translate(-50%,0)}.shopping #fxbanner{display:none}
 #slowfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,#8b2be066)}#slowfx.on{opacity:1}
 #install{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;width:min(440px,92%);box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid #2ee6ff;background:#0b1430f5;font-size:13px;line-height:1.35}
 #install[hidden]{display:none}#install span{flex:1}
 #install button{font:700 13px system-ui;padding:8px 14px;border-radius:18px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}#install #yes{background:#ffd84a;border:0;color:#1b1400}
-#panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(90deg,#070a1ad9,#070a1a99,#070a1ad9);text-align:center;padding:18px;overflow:auto}
-#panel[hidden]{display:none}
 h1{margin:0;font-size:30px;font-style:italic;font-weight:900;letter-spacing:2px;color:#e8f1ff;text-shadow:0 2px 0 #1b2a6b}h1 span{color:#ffbe26}
 #splash{position:absolute;inset:0;z-index:10;background:#050a24;cursor:pointer;transition:opacity .35s}#splash.gone{opacity:0;pointer-events:none}
 #splash img{width:100%;height:100%;object-fit:cover}
 #splash b{position:absolute;right:7%;bottom:7%;padding:10px 22px;border-radius:24px;background:#050a24cc;border:1px solid #ffbe26;color:#fff;font-size:15px;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 p{margin:0;line-height:1.45;max-width:520px}
-.ready-card{width:min(660px,94vw);box-sizing:border-box;padding:22px 26px 26px;border:1px solid #2ee6ff66;border-radius:26px;background:linear-gradient(145deg,#101a3de8,#070b21e8);box-shadow:0 22px 70px #000b, inset 0 1px #ffffff22;transform:perspective(900px) rotateX(2deg)}
-.ready-card p{margin:8px auto 16px;color:#d8e7ff}
-.group{margin-top:12px;text-align:left}.group-label{font-size:11px;letter-spacing:2px;color:#63dfff;margin:0 0 7px 4px;text-transform:uppercase}
 .opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .opts button{font:700 13px system-ui;padding:9px 14px;border-radius:14px;border:1px solid #2ee6ff88;background:#0b1430cc;color:#eafaff;box-shadow:0 4px 0 #020612;transition:transform .12s,background .12s}
 .opts button:active{transform:translateY(3px);box-shadow:0 1px 0 #020612}.opts button[aria-pressed=true]{background:linear-gradient(#35eaff,#159dbc);color:#05121c;border-color:#9dffff}
-#go{font:900 18px system-ui;letter-spacing:.4px;padding:13px 42px;margin-top:18px;border:0;border-radius:30px;background:linear-gradient(#ffe67b,#ffbd24);color:#1b1400;box-shadow:0 6px 0 #9a5b08,0 0 28px #ffd84a66}
 #live{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#070a1ad9;text-align:center;padding:12px;overflow:auto}
 #live[hidden],#live [hidden]{display:none}
 #live .opts{align-items:center}
@@ -79,6 +74,49 @@ p{margin:0;line-height:1.45;max-width:520px}
 #tip{position:absolute;top:44px;width:100%;text-align:center;font-size:18px;color:#4dffb0;pointer-events:none}
 .shopping #tip{display:none}
 #count{position:absolute;top:28%;width:100%;text-align:center;font-size:56px;pointer-events:none}
+/* Ready screen: runner card, live 3D runner, race setup */
+#panel{position:absolute;inset:0;container-type:size;display:grid;grid-template-columns:minmax(0,29cqw) minmax(0,1fr) minmax(0,35cqw);grid-template-rows:auto minmax(0,1fr);gap:2.5cqh 1.5cqw;padding:2.5cqh 1.8cqw;box-sizing:border-box;background:linear-gradient(90deg,#050818e6,#05081800 36%,#05081800 60%,#050818e6)}
+#panel[hidden]{display:none}
+.home #hud,.home .pad,.home #tip,.home #artifact-controls{display:none}
+.home-top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+.home-top h1{font-size:clamp(20px,8cqh,40px)}
+.chip{font:700 12px system-ui;padding:7px 14px;border-radius:18px;border:1px solid #2ee6ff66;background:#0b1430cc;color:#eafaff}
+.glass{align-self:center;min-height:0;max-height:100%;overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:clamp(5px,2.4cqh,14px);padding:clamp(8px,3.2cqh,20px) clamp(10px,1.4cqw,20px);border:1px solid #2ee6ff55;border-radius:20px;background:linear-gradient(160deg,#14214be6,#080c22f0);box-shadow:0 18px 50px #0009,inset 0 1px #ffffff24}
+#panel button{cursor:pointer;touch-action:manipulation}
+.who{display:flex;align-items:center;gap:9px}
+.who i{flex:none;width:38px;height:42px;display:grid;place-items:center;font:900 italic 17px system-ui;color:#07112d;background:linear-gradient(#35eaff,#a24bff);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.who div{flex:1;min-width:0;text-align:left}.who b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who small{color:#63dfff;letter-spacing:1.5px;text-transform:uppercase;font-size:10px}
+.who em{font:900 14px system-ui;color:#4dffb0;white-space:nowrap}
+.meter{flex:none;height:6px;border-radius:4px;background:#ffffff1c;overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,#2ee6ff,#c45bff)}
+#pnext{font-size:10px;color:#8fa9c9;text-align:left;margin-top:-4px}
+.loadout{display:flex;flex-wrap:wrap;gap:5px}.loadout span{padding:4px 8px;border-radius:9px;border:1px solid #c45bff88;background:#24124dcc;font-size:11px;white-space:nowrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.two button{min-width:0;font:700 12px system-ui;padding:clamp(7px,2.8cqh,12px) 6px;border-radius:12px;border:1px solid #2ee6ff77;background:linear-gradient(145deg,#1a2c5e,#0b1430);color:#eafaff;box-shadow:0 3px 0 #030714}
+.two button:active{transform:translateY(2px);box-shadow:0 1px 0 #030714}
+#setup .two button#friends{border-color:#ff4ad2;background:linear-gradient(145deg,#5a1a58,#1c0b30)}
+.group-label{font-size:10px;letter-spacing:2.5px;color:#63dfff;text-transform:uppercase;text-align:left}
+#level{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#level button{--heat:#4dffb0;min-width:0;font:700 11px system-ui;padding:clamp(6px,2.6cqh,11px) 2px 6px;border-radius:11px;border:1px solid #ffffff22;border-bottom:4px solid var(--heat);background:#0b1430cc;color:#dbe8ff}
+#level button[data-v=normal]{--heat:#b7ff3c}#level button[data-v=hard]{--heat:#ffd84a}#level button[data-v=veryhard]{--heat:#ff9b2e}#level button[data-v=superhard]{--heat:#ff4ad2}#level button[data-v=impossible]{--heat:#ff3d55}
+#level button[aria-pressed=true]{background:var(--heat);border-color:#fff;color:#07112d;box-shadow:0 0 16px var(--heat)}
+#go{flex:none;font:900 italic clamp(17px,6.5cqh,26px) system-ui;letter-spacing:2px;text-transform:uppercase;padding:clamp(9px,3.6cqh,17px);border:0;border-radius:16px;background:linear-gradient(#fff08a,#ffbd24 60%,#ff9b1f);color:#1b1400;box-shadow:0 5px 0 #9a5b08,0 0 28px #ffd84a66;animation:ready 1.8s ease-in-out infinite}
+#go:active{transform:translateY(4px);box-shadow:0 1px 0 #9a5b08}
+@keyframes ready{50%{box-shadow:0 5px 0 #9a5b08,0 0 44px #ffd84acc}}
+.home-mid{align-self:end;justify-self:center;max-height:100%;overflow:auto}
+.home-mid p{font-size:clamp(10px,3.4cqh,14px);padding:8px 12px;border-radius:14px;background:#050818cc;border:1px solid #ffffff1c}
+@media (prefers-reduced-motion:reduce){#go{animation:none}}
+/* Artifact buttons sit low between the pads so they never cover the race */
+#artifact-controls{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;flex-wrap:wrap-reverse;justify-content:center;gap:5px;width:max-content;max-width:calc(100% - 372px);z-index:2}
+#artifact-controls[hidden]{display:none}
+.artifact-control{width:48px;height:48px;padding:3px 1px;border:1px solid #c45bffcc;border-radius:14px;background:#160a35dd;color:#f4eaff;box-shadow:0 3px 0 #0b0420;font:800 8px system-ui;touch-action:none}
+.artifact-control:active{transform:translateY(2px)}
+.artifact-control .artifact-glyph{display:block;color:#ffd15c;font-size:19px;line-height:24px}
+.artifact-control .artifact-name{display:none}
+.artifact-control .artifact-level{display:block;color:#bba8dd;white-space:nowrap}
+.artifact-control.spent{opacity:.3;filter:grayscale(.8)}
+.artifact-control.live{border-color:#4dffb0;box-shadow:0 0 16px #4dffb0aa}.artifact-control.live .artifact-level{color:#4dffb0}
+.who em{order:3}
+@container (max-width:760px){.who{flex-wrap:wrap}.who em{width:100%;text-align:left}}
 </style>
 </head>
 <body>
@@ -87,16 +125,29 @@ p{margin:0;line-height:1.45;max-width:520px}
 <script>{const s=document.getElementById('splash'),go=()=>{s.classList.add('gone');setTimeout(()=>s.remove(),400)};s.onclick=go;s.onkeydown=go;s.focus()}</script>
 <canvas id="c"></canvas>
 <div id="slowfx"></div>
+<div id="flash"></div>
+<div id="fxbanner" role="status"></div>
 <div id="hud"><div class="row"><span id="pos">1st</span><span id="gems">◆ 0</span><span id="time">0.0s</span></div><div id="bar"><i id="foe"></i><i id="me"></i></div></div>
 <div id="install" hidden><span id="why"></span><button id="later">Not now</button><button id="yes">Install</button></div>
 <div id="count"></div>
 <div id="tip"></div>
 <button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button><div id="artifact-controls" aria-label="Artifact controllers"></div>
-<div id="panel"><div class="ready-card"><h1>REVIVED <span>RUNNER</span></h1>
-<p id="msg">Beat the rival to the gate. JUMP twice for a double jump, SLIDE at green hatches, and SMASH orange blocks.</p>
-<div class="group"><div class="group-label">Difficulty</div><div class="opts" id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div></div>
-<div class="group"><div class="group-label">Race options</div><div class="opts"><button id="friends">Play live</button><button id="open">My runner</button><button id="openStore">Artifact store</button><button id="vs">Rival: Bot</button><button id="mute">Sound: on</button></div></div>
-<button id="go">Start race</button></div></div>
+<div id="panel">
+<header class="home-top"><h1>REVIVED <span>RUNNER</span></h1><button id="mute" class="chip">Sound: on</button></header>
+<aside class="glass" id="pcard">
+<div class="who"><i id="prank">1</i><div><b id="pname">Runner</b><small id="ptitle">Rookie</small></div><em id="pgems">◆ 0</em></div>
+<div class="meter"><i id="pfill"></i></div><small id="pnext"></small>
+<div class="loadout" id="pload"></div>
+<div class="two"><button id="open">My runner</button><button id="openStore">Artifact store</button></div>
+</aside>
+<div class="home-mid"><p id="msg">JUMP twice to double jump · SLIDE at green hatches · SMASH glass</p></div>
+<aside class="glass" id="setup">
+<div class="group-label">Difficulty</div>
+<div id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div>
+<div class="two"><button id="vs">Rival: Bot</button><button id="friends">Play live</button></div>
+<button id="go">Start race</button>
+</aside>
+</div>
 <div id="live" hidden><h1>LIVE <span>RACE</span></h1>
 <p id="lmsg" aria-live="polite"></p>
 <div class="opts" id="lpick"><button id="lcreate">Create room</button><input id="lcode" maxlength="4" placeholder="CODE" aria-label="Room code" autocapitalize="characters" autocomplete="off"><button id="ljoin">Join</button></div>
@@ -116,6 +167,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 <div id="store" hidden><div class="store-head"><div><h2>ARTIFACT FORGE</h2><p>Very expensive race technology. Buy levels with gems, then equip an artifact to change your run.</p></div><button id="closeStore">Back to race menu</button></div><div id="artifact-list"></div></div>
 </div>
 <script src="babylon.js"></script>
+<script src="artifacts.js"></script>
 <script src="game.js"></script>
 <script src="install.js"></script>
 <script src="supabase.js"></script>

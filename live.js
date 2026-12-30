@@ -86,12 +86,12 @@
     room.on('broadcast', { event: 'p' }, ({ payload: s }) => {
       const o = others.get(s.from);
       if (!o || !racing && !finishedAt) return;
-      o.target = { d: num(s.d, 0, raceLength), y: num(s.y, -5, 12), v: num(s.v, 0, 60), slide: !!s.s, air: !!s.a, stun: !!s.t, boost: !!s.b, shield: !!s.h, under: !!s.u, at: performance.now() };
+      o.target = { fx: Array.isArray(s.x) ? FX.ids.filter(id => s.x.includes(id)) : [], d: num(s.d, 0, raceLength), y: num(s.y, -5, 12), v: num(s.v, 0, 60), slide: !!s.s, air: !!s.a, stun: !!s.t, boost: !!s.b, shield: !!s.h, under: !!s.u, at: performance.now() };
     });
     room.on('broadcast', { event: 'done' }, ({ payload: s }) => {
       const o = others.get(s.from);
       if (!o) return;
-      o.done = num(s.time, 1, 999); o.runner.done = o.done; o.runner.d = raceLength; o.runner.y = 0;
+      o.done = num(s.time, 1, 999); o.runner.fx = {}; o.runner.done = o.done; o.runner.d = raceLength; o.runner.y = 0;
       results();
     });
     room.on('broadcast', { event: 'slow' }, ({ payload }) => {
@@ -123,7 +123,7 @@
     sender = setInterval(() => {
       if (state !== 'race') return;
       send('p', { d: +player.d.toFixed(1), y: +player.y.toFixed(2), v: +(speedOf(player, 1) * (player.slow ? SLOW : 1)).toFixed(1),
-        s: player.slide > 0, a: player.vy !== 0, t: player.stun > 0, b: player.boost > 0, h: player.shield > 0, u: !!player.under });
+        x: Object.keys(player.fx), s: player.slide > 0, a: player.vy !== 0, t: player.stun > 0, b: player.boost > 0, h: player.shield > 0, u: !!player.under });
     }, RATE);
   }
 
@@ -138,6 +138,8 @@
       r.d += t.v * dt; r.d += (guess - r.d) * Math.min(1, dt * 6);
       r.y += (t.y - r.y) * Math.min(1, dt * 14);
       r.vy = t.air ? 1 : 0; r.slide = t.slide ? 1 : 0; r.stun = t.stun ? 1 : 0;
+      if (t.fx.includes('portalCore') && !r.fx.portalCore) r.portal = { from: r.d + 4, to: r.d + 4, jumped: false };
+      r.fx = Object.fromEntries(t.fx.map(id => [id, 1]));
       r.boost = t.boost ? 1 : 0; r.shield = t.shield ? 1 : 0; r.under = t.under ? shortcuts[0] : null;
       for (const h of hazards) if (h.type === 'crate' && h.active && h.back.isEnabled() && r.d > h.d) h.back.setEnabled(false);
     }
