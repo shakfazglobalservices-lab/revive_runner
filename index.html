@@ -233,6 +233,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 #layout[hidden]{display:none}#layout>b{color:#ffd84a;letter-spacing:2px}#layout>span{color:#4dffb0;font-weight:800}
 #layout label{display:flex;align-items:center;gap:6px}#layout small{width:100%;text-align:center;color:#88a0bd}
 @media (max-height:480px){#profile{inset:2%}.prof-head{padding:10px 14px}.prof-avatar{width:56px;height:56px}.prof-body{padding:8px 14px 14px}}
+.loadout{display:flex;align-items:center;justify-content:center;min-height:54px}.artifact-summary{position:relative;width:76px;height:52px;display:grid;place-items:center;border-radius:18px;border:1px solid #c45bffcc;background:radial-gradient(circle at 50% 25%,#6841b5,#211044 68%,#0b102b);box-shadow:inset 0 2px 0 #ffffff55,0 5px 0 #08051b,0 0 22px #c45bff44;color:#ffd84a}.artifact-summary::before{content:'✦';font-size:34px;text-shadow:0 3px 0 #8d4a00,0 0 14px #ffd84a}.artifact-summary em{position:absolute;right:-9px;top:-10px;min-width:27px;height:27px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:50%;border:2px solid #fff4b0;background:linear-gradient(#ffef7c,#ff9d1c);box-shadow:0 3px 0 #8f4b08;color:#201000;font:900 14px system-ui;font-style:normal}.artifact-summary small{position:absolute;bottom:-18px;white-space:nowrap;color:#c9b6ed;font:800 9px system-ui;letter-spacing:1px;text-transform:uppercase}.arena-home{justify-self:center;width:132px;height:96px;display:grid;place-items:center;gap:1px;padding:8px;border-radius:30px;border:1px solid #ffd84acc;background:radial-gradient(circle at 50% 22%,#806b24,#332508 68%,#171204);color:#fff1a5;box-shadow:inset 0 2px 0 #fff7,0 6px 0 #120e03,0 0 24px #ffd84a44;transform-style:preserve-3d;transition:transform .12s,filter .2s}.arena-home:hover{filter:brightness(1.2);transform:translateY(-2px) rotateX(4deg)}.arena-home:active{transform:translateY(4px);box-shadow:inset 0 1px 0 #fff5,0 2px 0 #120e03}.arena-home:disabled{opacity:.55;filter:saturate(.45)}.arena-home .arena-home-icon{font-size:32px;line-height:30px;color:#ffe45e;text-shadow:0 4px 0 #9a5905,0 0 16px #ffd84a}.arena-home b{font:900 10px system-ui;letter-spacing:1.5px}.arena-home small{font:700 10px system-ui;color:#ffd84a}
 </style>
 </head>
 <body>
@@ -254,7 +255,7 @@ p{margin:0;line-height:1.45;max-width:520px}
 <div class="meter"><i id="pfill"></i></div><small id="pnext"></small>
 <div class="loadout" id="pload"></div>
 <div class="two"><button id="open">My runner</button><button id="openStore">Artifact store</button></div>
-<button id="openArena" class="arena-home">Gem Arena · 0 tickets</button>
+<button id="openArena" class="arena-home"><span class="arena-home-icon">◆</span><b>GEM ARENA</b><small id="arena-home-caption">0 tickets</small></button>
 <div class="two"><button id="openProfile">Profile &amp; friends</button><button id="openLayout">Arrange controls</button></div>
 </aside>
 <div class="home-mid"><p id="msg">JUMP twice to double jump · SLIDE at green hatches · SMASH glass</p></div>

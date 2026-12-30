@@ -726,7 +726,8 @@ $('openStore').onclick = () => { state = 'store'; app.classList.add('shopping');
 function arenaTickets() { return Math.max(0, Math.floor((profile.stats?.wins || 0) / 10) - (profile.stats?.arenaRuns || 0)); }
 function updateArenaButton() {
   const n = arenaTickets(), b = $('openArena'); if (!b) return;
-  b.textContent = `Gem Arena · ${n} ticket${n === 1 ? '' : 's'}`; b.disabled = !n;
+  const caption = $('arena-home-caption'); if (caption) caption.textContent = `${n} ticket${n === 1 ? '' : 's'}`;
+  b.disabled = !n;
   $('arena-tickets').textContent = `${n} entr${n === 1 ? 'y' : 'ies'} available · one ticket per 10 wins`;
 }
 function openArena() { updateArenaButton(); state = 'arena-menu'; app.classList.add('shopping'); $('panel').hidden = true; $('arena').hidden = false; }
@@ -1346,7 +1347,7 @@ orient(); wear(); fit(); updateArenaButton();
 // The runner card on the ready screen; redrawn only when something on it changes
 let shownCard = '';
 function homeCard() {
-  const key = [profile.name, profile.wallet, profile.total, ...profile.equippedArtifacts.map(id => id + artifactLevel(id))].join('|');
+  const key = [profile.name, profile.wallet, profile.total, arenaTickets(), ...profile.equippedArtifacts.map(id => id + artifactLevel(id))].join('|');
   if (key === shownCard) return;
   shownCard = key;
   const i = rank(), next = RANKS[i + 1];
@@ -1354,11 +1355,10 @@ function homeCard() {
   $('pgems').textContent = '◆ ' + profile.wallet;
   $('pfill').style.width = (next ? Math.min(100, (profile.total - RANKS[i][0]) / (next[0] - RANKS[i][0]) * 100) : 100) + '%';
   $('pnext').textContent = next ? `${next[0] - profile.total} gems to ${next[1]}` : 'Top rank reached';
-  const gear = profile.equippedArtifacts.map(artifact).filter(Boolean);
-  $('pload').replaceChildren(...(gear.length ? gear.map(a => {
-    const s = document.createElement('span'), img = document.createElement('img');
-    img.alt = ''; ICONS.set(img, 'artifact', a.id); s.append(img, `${a.name} · Lv.${artifactLevel(a.id)}`); s.title = durationText(a.id, artifactLevel(a.id)); return s;
-  }) : [Object.assign(document.createElement('span'), { textContent: 'No artifacts equipped' })]));
+  const count = profile.equippedArtifacts.filter(artifactEquipped).length;
+  const summary = document.createElement('div'); summary.className = 'artifact-summary'; summary.title = count ? `${count} artifact${count === 1 ? '' : 's'} equipped` : 'No artifacts equipped';
+  const badge = document.createElement('em'); badge.textContent = count; const caption = document.createElement('small'); caption.textContent = count ? 'artifacts equipped' : 'no artifacts equipped';
+  summary.append(badge, caption); $('pload').replaceChildren(summary);
 }
 // Weaker phones: after a few slow seconds in a race, drop the glow and outlines and draw fewer pixels
 let slowFor = 0, lite = false;
