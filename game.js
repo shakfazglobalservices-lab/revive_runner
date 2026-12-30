@@ -587,27 +587,46 @@ function drawTail(dt) {
 }
 
 let trying = null; // item being previewed before buying
+// One item in the Runner Lab: a 3D icon with its caption beneath
+function tile(kind, id, caption, detail) {
+  const b = document.createElement('button'), img = document.createElement('img'), name = document.createElement('b'), small = document.createElement('small');
+  b.className = 'tile'; img.alt = ''; name.textContent = caption; small.textContent = detail;
+  b.append(img, name, small); ICONS.set(img, kind, id);
+  return b;
+}
 function shop(note = '') {
   for (const slot of Object.keys(ITEMS)) {
-    const row = $(slot);
-    const buttons = row.querySelector('.opts');
-    buttons.replaceChildren();
-    for (const [name, price] of ITEMS[slot]) {
-      const b = document.createElement('button'), mine = !price || profile.owned.includes(slot + ':' + name);
-      b.textContent = mine ? name : `${name} ◆${price}`;
-      b.setAttribute('aria-pressed', profile[slot] === name);
-      b.setAttribute('aria-label', `${name}${mine ? '' : `, costs ${price} gems`}`);
-      b.onpointerenter = () => { wear({ ...profile, [slot]: name }); b.classList.add('preview'); };
-      b.onpointerleave = () => { b.classList.remove('preview'); if (trying !== slot + ':' + name) wear(); };
+    const row = $(slot), buttons = row.querySelector('.opts');
+    row.querySelector('summary em').textContent = profile[slot];
+    if (!row.open) continue;
+    buttons.replaceChildren(...ITEMS[slot].map(([name, price]) => {
+      const mine = !price || profile.owned.includes(slot + ':' + name), used = profile[slot] === name;
+      const b = tile(slot, name, name, used ? 'In use' : mine ? 'Owned' : `◆ ${price}`);
+      b.setAttribute('aria-pressed', used);
+      b.classList.toggle('locked', !mine);
+      b.classList.toggle('preview', trying === slot + ':' + name);
+      b.onpointerenter = () => wear({ ...profile, [slot]: name });
+      b.onpointerleave = () => { if (trying !== slot + ':' + name) wear(); };
       b.onclick = () => pick(slot, name, price, mine);
-      buttons.append(b);
-    }
+      return b;
+    }));
   }
   const r = rank(), next = RANKS[r + 1];
   $('rank').textContent = `${RANKS[r][1]} · ◆ ${profile.wallet}` + (next ? ` · ${next[0] - profile.total} more to ${next[1]}` : '');
-  const equipped = $('equipped-artifacts'); equipped.replaceChildren();
-  if (!profile.equippedArtifacts.length) { const empty = document.createElement('span'); empty.className = 'artifact-chip'; empty.textContent = 'No artifacts equipped'; equipped.append(empty); }
-  profile.equippedArtifacts.forEach(id => { const a = artifact(id); if (!a) return; const chip = document.createElement('span'); chip.className = 'artifact-chip'; chip.textContent = `${a.icon} ${a.name} Lv.${artifactLevel(id)}`; equipped.append(chip); });
+  const gear = $('gear');
+  gear.querySelector('summary em').textContent = `${profile.equippedArtifacts.filter(artifactEquipped).length} equipped`;
+  if (gear.open) gear.querySelector('.opts').replaceChildren(...ARTIFACTS.map(a => {
+    const level = artifactLevel(a.id), used = artifactEquipped(a.id);
+    const b = tile('artifact', a.id, a.name, used ? `Lv.${level} · On` : level ? `Lv.${level} · Off` : `◆ ${a.costs[0]}`);
+    b.setAttribute('aria-pressed', used);
+    b.classList.toggle('locked', !level);
+    b.onclick = () => {
+      if (!level) return $('openStore').click(); // buying happens in the Forge
+      profile.equippedArtifacts = used ? profile.equippedArtifacts.filter(id => id !== a.id) : [...profile.equippedArtifacts, a.id];
+      save(); shop(used ? `${a.name} removed.` : `${a.name} equipped.`);
+    };
+    return b;
+  }));
   $('note').textContent = note;
 }
 function pick(slot, name, price, mine) {
@@ -692,6 +711,7 @@ $('open').onclick = () => {
 };
 $('openStore').onclick = () => { state = 'store'; app.classList.add('shopping'); $('panel').hidden = true; $('shop').hidden = true; $('store').hidden = false; renderArtifacts(); };
 $('closeStore').onclick = () => { state = 'menu'; app.classList.remove('shopping'); $('store').hidden = true; $('panel').hidden = false; };
+for (const section of document.querySelectorAll('#shop details')) section.addEventListener('toggle', () => { if (state === 'shop') shop(); });
 $('done').onclick = () => {
   state = 'menu'; app.classList.remove('shopping'); trying = null; wear();
   $('shop').hidden = true; $('panel').hidden = false;
@@ -990,10 +1010,10 @@ function useBotPower(r) {
   if (k === 'magnet') r.magnet = 7;
   if (k === 'boots') r.boots = 8;
 }
-function groundAt(r) {
+function groundAt(r, from = r.y) {
   let floor = r.under ? DEEP : 0;
   for (const s of slopes) if (!r.under && r.d > s.d0 && r.d < s.d1) { const t = (r.d - s.d0) / (s.d1 - s.d0); floor = s.y0 + (s.y1 - s.y0) * t; }
-  for (const p of platforms) if (r.d > p.d0 && r.d < p.d1 && r.y >= p.y - .05) floor = p.y;
+  for (const p of platforms) if (r.d > p.d0 && r.d < p.d1 && from >= p.y - .05) floor = p.y;
   return floor;
 }
 const speedOf = (r, pace) => {
@@ -1018,7 +1038,7 @@ function step(r, dt, pace) {
     r.under = null; r.vy = 17; r.jumps = 1;
     if (r === player) sfx.launch();
   }
-  const floor = groundAt(r);
+  const floor = groundAt(r, before); // judged from where the runner was, so a fall cannot slip through a track
   if (!flying && r.y <= floor && (floor !== 0 || before >= -.05)) { r.y = floor; r.vy = 0; r.jumps = 0; }
   if (r.under && r.y > DEEP + 1) { r.y = DEEP + 1; r.vy = Math.min(r.vy, 0); } // tunnel roof
   const hole = !r.under && !flying && pits.find(p => r.d > p.d0 && r.d < p.d1);

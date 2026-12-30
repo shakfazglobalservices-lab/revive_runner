@@ -5,9 +5,13 @@
 <title>Revived Runner</title>
 <link rel="icon" href="favicon.ico">
 <meta name="claude:search" content="A landscape side-view 3D running race prototype. Jump, double jump and slide past hazards, grab gems and power-ups, and beat a bot to the gate. Neon low-poly side-scrolling runner style.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="splash.jpg" as="image">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050a24">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#070a1a;color:#eafaff;font:600 15px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
@@ -31,9 +35,6 @@ canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
 #install[hidden]{display:none}#install span{flex:1}
 #install button{font:700 13px system-ui;padding:8px 14px;border-radius:18px;border:1px solid #2ee6ff88;background:transparent;color:#eafaff}#install #yes{background:#ffd84a;border:0;color:#1b1400}
 h1{margin:0;font-size:30px;font-style:italic;font-weight:900;letter-spacing:2px;color:#e8f1ff;text-shadow:0 2px 0 #1b2a6b}h1 span{color:#ffbe26}
-#splash{position:absolute;inset:0;z-index:10;background:#050a24;cursor:pointer;transition:opacity .35s}#splash.gone{opacity:0;pointer-events:none}
-#splash img{width:100%;height:100%;object-fit:cover}
-#splash b{position:absolute;right:7%;bottom:7%;padding:10px 22px;border-radius:24px;background:#050a24cc;border:1px solid #ffbe26;color:#fff;font-size:15px;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 p{margin:0;line-height:1.45;max-width:520px}
 .opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -47,29 +48,14 @@ p{margin:0;line-height:1.45;max-width:520px}
 #llist{margin:6px 0 0;padding:0;list-style:none;line-height:1.6}
 #lstart{font:700 16px system-ui;padding:9px 28px;border:0;border-radius:30px;background:#ffd84a;color:#1b1400}#lstart:disabled{opacity:.4}
 #bar i.extra{border:0}
-#shop{position:absolute;top:0;bottom:0;right:0;width:min(62%,900px);box-sizing:border-box;padding:28px 34px;background:linear-gradient(135deg,#070a1af2,#101a3de8);border-left:1px solid #2ee6ff55;box-shadow:-24px 0 70px #0008;backdrop-filter:blur(8px);overflow:auto;display:flex;flex-direction:column;gap:14px}
 #shop[hidden]{display:none}
 .shopping #hud,.shopping .pad,.shopping #artifact-controls,.shopping #install{display:none}
-#shop h2{margin:0;color:#eafaff;font-size:25px;letter-spacing:2px;font-style:italic;text-shadow:0 2px #182c75}
-#shop .shop-subtitle{margin:-8px 0 2px;color:#91b9d9;font-size:12px}
-#shop .opts{justify-content:flex-start;align-items:center;gap:8px}
-#shop .slot{padding:12px 0;border-top:1px solid #ffffff12}
-#shop .slot-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:#63dfff;text-transform:uppercase;letter-spacing:1.5px;font-size:11px}
-#shop .slot-head b{width:auto;font-size:11px}
-#shop .slot-head span{color:#88a0bd;text-transform:none;letter-spacing:0;font-size:11px}
-#shop .slot .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
-#shop .slot button{min-height:40px;text-align:left;font-size:12px;border-radius:12px;background:linear-gradient(145deg,#142551,#0b1430);box-shadow:0 3px 0 #030714,inset 0 1px #ffffff16}
-#shop .slot button:hover{transform:translateY(-2px);border-color:#8dffff;box-shadow:0 6px 12px #0008,inset 0 1px #ffffff24}
-#shop .slot button[aria-pressed=true]{background:linear-gradient(145deg,#39eaff,#158cae);color:#04131e;border-color:#baffff;box-shadow:0 0 18px #2ee6ff66}
-#shop .slot button.preview{outline:2px solid #ffd84a;outline-offset:2px}
-#equipped-artifacts{display:flex;gap:7px;flex-wrap:wrap;min-height:28px}.artifact-chip{padding:6px 9px;border:1px solid #c45bff99;border-radius:12px;background:#24124dcc;color:#eadcff;font-size:11px;box-shadow:0 0 12px #c45bff22}
 #store{position:absolute;inset:5% 8%;z-index:4;box-sizing:border-box;padding:28px 34px;border:1px solid #c45bff88;border-radius:26px;background:linear-gradient(135deg,#120b2af5,#070a1af2);box-shadow:0 24px 80px #000b;backdrop-filter:blur(10px);overflow:auto}
 #store[hidden]{display:none}.store-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.store-head h2{margin:0;color:#e8d7ff;font-size:28px;font-style:italic;letter-spacing:2px}.store-head p{color:#b7a8d8;font-size:12px}
 #artifact-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0}
 .artifact-card{padding:14px;border:1px solid #c45bff66;border-radius:16px;background:linear-gradient(145deg,#221348cc,#0b1430cc);box-shadow:inset 0 1px #ffffff18}.artifact-card h3{margin:0;color:#fff;font-size:16px}.artifact-card .artifact-icon{float:right;color:#ffcf5a;font-size:25px}.artifact-card p{min-height:38px;color:#b9c8e0;font-size:12px;margin:8px 0}.artifact-card small{color:#ffcf5a}.artifact-card button{margin-top:10px;width:100%;padding:9px;border-radius:10px;border:1px solid #c45bff;background:#191044;color:#fff;font-weight:800}.artifact-card button.equipped{background:#c45bff;color:#160922}
 .artifact-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}.artifact-actions button,.artifact-actions select{width:100%;box-sizing:border-box;margin:0;padding:7px;border-radius:9px;border:1px solid #ff7d7d;background:#29101d;color:#ffe7e7;font-size:11px;font-weight:800}.artifact-actions select{border-color:#7d6bff;background:#121039;color:#e6e0ff;grid-column:1/-1}
 #name{font:600 14px system-ui;padding:6px 10px;border-radius:8px;border:1px solid #2ee6ff88;background:#0b1430;color:#eafaff;width:150px;user-select:text;-webkit-user-select:text}
-#done{align-self:flex-start;font:700 14px system-ui;padding:8px 24px;border:0;border-radius:20px;background:#ffd84a;color:#1b1400}
 #note{font-size:13px;color:#ffd84a;min-height:18px}
 #tip{position:absolute;top:44px;width:100%;text-align:center;font-size:18px;color:#4dffb0;pointer-events:none}
 .shopping #tip{display:none}
@@ -117,12 +103,55 @@ p{margin:0;line-height:1.45;max-width:520px}
 .artifact-control.live{border-color:#4dffb0;box-shadow:0 0 16px #4dffb0aa}.artifact-control.live .artifact-level{color:#4dffb0}
 .who em{order:3}
 @container (max-width:760px){.who{flex-wrap:wrap}.who em{width:100%;text-align:left}}
+/* Runner Lab: collapsible sections of 3D icons */
+#shop{position:absolute;top:0;bottom:0;right:0;width:min(62%,900px);box-sizing:border-box;padding:12px calc(14px + var(--side)) 14px 14px;background:linear-gradient(135deg,#070a1af2,#101a3de8);border-left:1px solid #2ee6ff55;box-shadow:-24px 0 70px #0008;overflow:auto;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+#shop>*{flex:none}
+.lab-head{display:flex;justify-content:space-between;align-items:center}
+#shop h2{margin:0;color:#eafaff;font-size:20px;letter-spacing:2px;font-style:italic;text-shadow:0 2px #182c75}
+#done{font:800 13px system-ui;padding:8px 22px;border:0;border-radius:18px;background:#ffd84a;color:#1b1400}
+.lab-id{display:flex;gap:10px;align-items:center;font-size:12px}
+#note:empty{display:none}
+.slot{border:1px solid #2ee6ff33;border-radius:14px;background:#0b1430b3}
+.slot[open]{border-color:#2ee6ff88}
+.slot summary{display:flex;align-items:center;gap:9px;padding:12px;cursor:pointer;list-style:none}
+.slot summary::-webkit-details-marker{display:none}
+.slot summary::after{content:'›';font-size:20px;line-height:1;color:#63dfff;transition:transform .15s}
+.slot[open] summary::after{transform:rotate(90deg)}
+.slot summary b{color:#63dfff;text-transform:uppercase;letter-spacing:1.5px;font-size:12px}
+.slot summary span{color:#88a0bd;font-size:11px;font-weight:500}
+.slot summary em{margin-left:auto;font-style:normal;font-size:12px;color:#ffd84a}
+.slot .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;padding:0 10px 12px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:6px 3px 8px;border-radius:13px;border:1px solid #2ee6ff55;background:radial-gradient(circle at 50% 30%,#2a3f7d,#0b1430 70%);color:#eafaff;box-shadow:0 3px 0 #030714}
+.tile img{width:70px;height:70px;pointer-events:none}
+.tile b{font:700 11px system-ui;line-height:1.2;text-align:center}
+.tile small{font:600 10px system-ui;color:#8fa9c9}
+.tile[aria-pressed=true]{border-color:#9dffff;background:radial-gradient(circle at 50% 30%,#2b8fb0,#0c3149 70%);box-shadow:0 0 16px #2ee6ff66}
+.tile[aria-pressed=true] small{color:#c9ffff}
+.tile.locked small{color:#ffcf5a}
+.tile.preview{outline:2px solid #ffd84a;outline-offset:1px}
+/* Splash with loading bar */
+#splash{position:absolute;inset:0;z-index:10;background:#050a24;transition:opacity .35s}#splash.gone{opacity:0;pointer-events:none}
+#splash img{width:100%;height:100%;object-fit:cover}
+#load{position:absolute;left:50%;bottom:calc(6% + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(360px,70%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 16px;box-sizing:border-box;border-radius:18px;background:#050a24d9;border:1px solid #2ee6ff55;font-size:12px;letter-spacing:2px;text-transform:uppercase}
+#track{width:100%;height:8px;border-radius:5px;background:#ffffff26;overflow:hidden;position:relative}
+#fill{display:block;height:100%;width:6%;border-radius:5px;background:linear-gradient(90deg,#2ee6ff,#ffbe26);transition:width .4s}
+#track::after{content:'';position:absolute;top:0;bottom:0;width:34%;background:linear-gradient(90deg,#0000,#ffffffcc,#0000);animation:sweep 1.1s linear infinite;will-change:transform}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+#splash.ready{cursor:pointer}
+#splash.ready #track{display:none}
+#splash.ready #load{animation:pulse 1.4s ease-in-out infinite;border-color:#ffbe26;font-size:15px}
+/* Full screen: draw edge to edge and keep controls clear of the camera cut-out */
+:root{--side:max(env(safe-area-inset-left),env(safe-area-inset-right))}
+#app.turn{--side:max(env(safe-area-inset-top),env(safe-area-inset-bottom))}
+#hud{left:calc(16px + var(--side));right:calc(16px + var(--side))}
+#bs{left:calc(16px + var(--side))}#bp{left:calc(104px + var(--side))}#bj,#bc{right:calc(16px + var(--side))}#bm{right:calc(104px + var(--side))}
+#panel{padding-left:calc(1.8cqw + var(--side));padding-right:calc(1.8cqw + var(--side))}
+#artifact-controls{max-width:calc(100% - 372px - 2 * var(--side))}
 </style>
 </head>
 <body>
 <div id="app">
-<div id="splash" role="button" tabindex="0" aria-label="Revived Runner. Tap to start"><img src="splash.jpg" alt="Revived Runner"><b>Tap to start</b></div>
-<script>{const s=document.getElementById('splash'),go=()=>{s.classList.add('gone');setTimeout(()=>s.remove(),400)};s.onclick=go;s.onkeydown=go;s.focus()}</script>
+<div id="splash" role="button" tabindex="0" aria-label="Revived Runner"><img src="splash.jpg" alt="Revived Runner"><div id="load" aria-live="polite"><span id="loadtext">Loading</span><div id="track"><i id="fill"></i></div></div></div>
 <canvas id="c"></canvas>
 <div id="slowfx"></div>
 <div id="flash"></div>
@@ -154,25 +183,19 @@ p{margin:0;line-height:1.45;max-width:520px}
 <div id="lroom" hidden><b id="lshow"></b><ol id="llist"></ol></div>
 <div class="opts"><button id="lstart" hidden>Start race</button><button id="lshare" hidden>Share invite</button><button id="lleave">Back</button></div></div>
 <div id="shop" hidden>
-<h2>RUNNER LAB</h2><div class="shop-subtitle">Preview a loadout, unlock new parts with gems, and make your runner unmistakable.</div>
-<div class="opts"><input id="name" maxlength="14" placeholder="Runner name" aria-label="Runner name"><span id="rank"></span></div>
-<div class="slot"><div class="slot-head"><b>Artifacts</b><span>equipped race technology</span></div><div id="equipped-artifacts"></div></div>
-<section class="slot" id="suit"><div class="slot-head"><b>Suit</b><span>colour and armour finish</span></div><div class="opts"></div></section>
-<section class="slot" id="helmet"><div class="slot-head"><b>Head</b><span>helmet silhouette</span></div><div class="opts"></div></section>
-<section class="slot" id="trail"><div class="slot-head"><b>Trail</b><span>race VFX</span></div><div class="opts"></div></section>
-<div id="note"></div>
+<div class="lab-head"><h2>RUNNER LAB</h2><button id="done">Done</button></div>
+<div class="lab-id"><input id="name" maxlength="14" placeholder="Runner name" aria-label="Runner name"><span id="rank"></span></div>
+<div id="note" role="status"></div>
+<details class="slot" id="gear"><summary><b>Artifacts</b><span>race technology</span><em></em></summary><div class="opts"></div></details>
+<details class="slot" id="suit"><summary><b>Suit</b><span>armour colour</span><em></em></summary><div class="opts"></div></details>
+<details class="slot" id="helmet"><summary><b>Head</b><span>helmet style</span><em></em></summary><div class="opts"></div></details>
+<details class="slot" id="trail"><summary><b>Trail</b><span>race effect</span><em></em></summary><div class="opts"></div></details>
 <div id="cloud" style="font-size:11px;opacity:.65"></div>
-<button id="done">Done</button>
 </div>
 <div id="store" hidden><div class="store-head"><div><h2>ARTIFACT FORGE</h2><p>Very expensive race technology. Buy levels with gems, then equip an artifact to change your run.</p></div><button id="closeStore">Back to race menu</button></div><div id="artifact-list"></div></div>
 </div>
-<script src="babylon.js"></script>
-<script src="artifacts.js"></script>
-<script src="game.js"></script>
 <script src="install.js"></script>
-<script src="supabase.js"></script>
-<script src="cloud.js"></script>
-<script src="live.js"></script>
+<script src="loader.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})</script>
 </body>
 </html>
