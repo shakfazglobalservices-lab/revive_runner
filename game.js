@@ -355,9 +355,9 @@ function core(d) {
   cores.push({ d, mesh: root, rings });
 }
 function useCore() {
-  if (state !== 'race' || !player.cores || rival.slow || rival.done !== null) return;
-  player.cores--; rival.slow = 5;
-  burst(dir * rival.d, rival.y + 1.2, '#c45bff');
+  const others = foes().filter(r => r.done === null);
+  if (state !== 'race' || !player.cores || !others.length || others.some(r => r.slow)) return;
+  player.cores--; slowFoes(5);
   tone(900, 120, .7, 'sine', .14); tone(450, 60, .9, 'triangle', .1, .05);
 }
 function pickup(d, kind) {
@@ -438,6 +438,13 @@ function makeRunner(color, z) {
   return { root, body, hips, torso, legs, arms, bubble, cloth, flames, z, phase: z };
 }
 const player = makeRunner('#2ee6ff', -.45), rival = makeRunner('#ff9b2e', 1.15);
+const runners = [player, rival]; // live.js adds more when a room has three or four players
+let net = null, shared = null; // set by live.js; shared = the host's race settings
+const foes = () => net?.active ? net.foes() : [rival];
+function slowFoes(secs) {
+  for (const r of foes().filter(r => r.done === null)) { r.slow = secs; burst(dir * r.d, r.y + 1.2, '#c45bff'); }
+  if (net?.active) net.slow(secs);
+}
 
 // Profile, saved on this device
 const ITEMS = {
@@ -540,7 +547,7 @@ function updateRankDisplay() {
 }
 
 // A dark edge around each runner, and a shadow to plant them on the ground
-for (const r of [player, rival]) {
+function dress(r) {
   for (const m of r.root.getChildMeshes(false)) {
     if (m === r.bubble || m.material === glass || m.material.neon || m.getBoundingInfo().boundingSphere.radius < .09) continue;
     m.renderOutline = true; m.outlineWidth = .022; m.outlineColor = new B.Color3(.015, .02, .07);
@@ -548,6 +555,7 @@ for (const r of [player, rival]) {
   r.shadow = place(B.MeshBuilder.CreateDisc('shadow', { radius: .48, tessellation: 24 }, scene), 0, .02, r.z, mat('#01020a', 0, .5));
   r.shadow.rotation.x = Math.PI / 2; r.shadow.scaling.y = .6;
 }
+runners.forEach(dress);
 function wear(look = profile) {
   const c = B.Color3.FromHexString(item('suit', look.suit)[2]);
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
@@ -779,9 +787,9 @@ const ENVIRONMENTS = {
   impossible: { clear: '#180709', fog: '#180709', ground: '#65222b', backdrop: '#ff3d55', light: .62 }
 };
 let environmentSeed = 0;
-function applyEnvironment() {
+function applyEnvironment(seed = Math.random()) {
   const theme = ENVIRONMENTS[level] || ENVIRONMENTS.normal;
-  environmentSeed = Math.random();
+  environmentSeed = seed;
   const clear = B.Color3.FromHexString(theme.clear), fog = B.Color3.FromHexString(theme.fog);
   scene.clearColor = new B.Color4(clear.r, clear.g, clear.b, 1);
   scene.fogColor = fog; hemi.groundColor = B.Color3.FromHexString(theme.ground); hemi.intensity = theme.light;
@@ -842,12 +850,13 @@ function orient() {
 function start() {
   try { audio = audio || new AudioContext(); audio.resume(); } catch {}
   try { const p = screen.orientation.lock('landscape'); if (p) p.catch(() => {}); } catch {}
-  raceLength = RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)];
+  if (shared) choose(shared.level);
+  raceLength = shared ? shared.length : RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)];
   finishParts.forEach((mesh, i) => { mesh.position.x = raceLength; mesh.material = mat(i === 2 ? '#ffffff' : level === 'easy' ? '#4dffb0' : level === 'impossible' ? '#ff3d55' : '#ffd84a', .9); });
-  applyEnvironment();
+  applyEnvironment(shared?.seed);
   reset(player); reset(rival); renderArtifactControls();
   time = 0; count = 3; collected = 0; state = 'count';
-  tape = []; ghost = raceMode === 'ghost' ? run : raceMode === 'revived' ? revivedRun : null;
+  tape = []; ghost = net?.active ? null : raceMode === 'ghost' ? run : raceMode === 'revived' ? revivedRun : null;
   for (const g of [...gems, ...pickups]) { g.taken = false; g.mesh.setEnabled(true); g.mesh.position.set(g.d, g.y ?? .9, 0); }
   const density = level === 'easy' ? .78 : level === 'normal' ? .92 : 1;
   hazards.forEach((h, i) => {
@@ -896,7 +905,7 @@ function useArtifact(id) {
   if (id === 'jetpack') { player.boost = 4 + level; player.vy = 8; sfx.launch(); return; }
   if (id === 'helipad') { player.vy = 14; player.jumps = 1; player.shield = level; sfx.launch(); return; }
   if (id === 'hovercar') { player.boost = 5; player.shield = 3 + level; sfx.power(); return; }
-  if (id === 'chronoLens') { rival.slow = 5 + level * 2; burst(dir * rival.d, rival.y + 1.2, '#c45bff'); sfx.power(); return; }
+  if (id === 'chronoLens') { slowFoes(5 + level * 2); sfx.power(); return; }
   if (id === 'magnet') { player.magnet = 10 * level; sfx.power(); return; }
   sfx.power();
   renderArtifactControls();
@@ -999,9 +1008,9 @@ function groundAt(r) {
 const speedOf = (r, pace) => {
   const onSlope = !r.under && slopes.some(s => r.d > s.d0 && r.d < s.d1); r.onSlope = onSlope;
   const onSlippery = !r.under && slipperyZones.some(s => r.d > s.d0 && r.d < s.d1); r.onSlippery = onSlippery;
-  const slopeFactor = onSlope ? (artifactEquipped('slopeGrips') ? 1 - .04 * artifactEffect('slopeGrips') : .72) : 1;
+  const slopeFactor = onSlope ? (r === player && artifactEquipped('slopeGrips') ? 1 - .04 * artifactEffect('slopeGrips') : .72) : 1;
   const slipperyFactor = onSlippery ? .8 : 1;
-  const vehicleFactor = artifactEquipped('hovercar') ? 1 + .08 * artifactEffect('hovercar') : 1;
+  const vehicleFactor = r === player && artifactEquipped('hovercar') ? 1 + .08 * artifactEffect('hovercar') : 1;
   const momentumFactor = .72 + .28 * r.momentum;
   return (11 + 4.5 * Math.min(1, r.d / raceLength)) * pace * slopeFactor * slipperyFactor * vehicleFactor * momentumFactor * (r.stun ? .82 : 1) * (r.boost ? 1.45 : 1) * (r.line ? 1.35 : 1) * (r.under ? 1.7 : 1);
 };
@@ -1057,7 +1066,7 @@ function step(r, dt, pace) {
 function draw(r, dt) {
   r.root.position.set(dir * r.d, r.y, r.z);
   r.root.rotation.y = dir * (Math.PI / 2 + .34); // turned a little toward us
-  const running = state === 'race' && r.done === null, staging = state === 'count' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
+  const running = (state === 'race' || r.remote) && r.done === null, staging = state === 'count' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
   if (running) r.phase += dt * speedOf(r, 1) * 1.15 * (r.slow ? SLOW : 1);
   const s = running ? Math.sin(r.phase) : 0;
   const thrust = air || r.boost > 0;
@@ -1098,13 +1107,14 @@ function finish() {
     try { localStorage.setItem('ne-ghost-v3', JSON.stringify(run)); } catch {}
     showRival();
   }
-  const won = rival.done === null || player.done <= rival.done, key = 'ne4-best-' + level;
+  const won = foes().every(r => r.done === null || player.done <= r.done), key = 'ne4-best-' + level;
   let best = null;
   try { best = +localStorage.getItem(key) || null; if (!best || player.done < best) localStorage.setItem(key, best = player.done); } catch {}
   save();
   $('msg').innerHTML = `${won ? 'You win!' : 'The rival got there first.'}${record_ ? ' New best run saved.' : ''}<br>Time ${player.done.toFixed(1)}s · ${raceLength}m · ${collected} gems · ${level}${best ? ` · best ${best.toFixed(1)}s` : ''}<br>Wallet ◆ ${profile.wallet}${rank() > before ? ` · New rank: ${RANKS[rank()][1]}!` : ''}`;
   $('go').textContent = 'Race again';
   $('panel').hidden = false;
+  if (net?.active) net.finished();
   (won ? [523, 659, 784, 1046] : [392, 330, 262]).forEach((f, i) => tone(f, f, .18, 'triangle', .12, i * .13));
 }
 
@@ -1126,9 +1136,10 @@ function update(dt) {
     if (count <= 0) { state = 'race'; $('count').textContent = ''; tone(1040, 1040, .25, 'sine', .12); }
   } else if (state === 'race') {
     time += dt;
-    step(player, dt, 1);
+    step(player, dt * (player.slow ? SLOW : 1), 1); // a rival's Chrono Core can slow you in a live race
+    player.slow = Math.max(0, player.slow - dt);
     record();
-    if (rival.done === null) {
+    if (!net?.active && rival.done === null) {
       const slowed = dt * (rival.slow ? SLOW : 1); // slow motion: the rival's own time runs at half speed
       rival.slow = Math.max(0, rival.slow - dt);
       if (ghost) { rival.tick += slowed; replay(rival); }
@@ -1158,13 +1169,14 @@ function update(dt) {
     if (player.d >= raceLength) { player.done = time; finish(); }
   }
   for (const h of hazards) if (h.type === 'drone') {
-    const y = 1.75 + Math.sin(clock * (2.6 + environmentSeed * 1.8) + h.d * (1 + environmentSeed)) * (.3 + environmentSeed * .22);
+    const y = 1.75 + Math.sin((net?.active ? time : clock) * (2.6 + environmentSeed * 1.8) + h.d * (1 + environmentSeed)) * (.3 + environmentSeed * .22);
     h.mesh.position.y = y; h.y0 = y - .35; h.y1 = y + .35;
   }
   for (const g of gems) if (!g.taken) g.mesh.rotation.y += dt * 3;
   for (const p of pickups) p.mesh.rotation.y += dt * 2;
   for (const c of cores) { c.rings[0].rotation.x += dt * 2.4; c.rings[1].rotation.z += dt * 3.1; c.mesh.position.y = 1.15 + Math.sin(clock * 3 + c.d) * .14; }
-  draw(player, dt); draw(rival, dt);
+  if (net?.active) net.tick(dt);
+  runners.forEach(r => draw(r, dt));
   // Keep the runner near the trailing edge so there is room to see what is coming
   cx = dir * (player.d + W * .24);
   if (state === 'shop' || state === 'store') cx = 0;
@@ -1174,7 +1186,7 @@ function update(dt) {
   camera.rotation.set(.112, 0, 0);
   drawTail(dt);
   const shopping = state === 'shop' || state === 'store';
-  rival.root.scaling.setAll(shopping ? 0 : 1);
+  for (const r of runners) if (r !== player) r.root.scaling.setAll(shopping || r.away ? 0 : 1);
   if (shopping) {
     camera.position.set(1.5, 1.9, -7); camera.rotation.set(.1, 0, 0);
     player.root.rotation.y = 2.5 + Math.sin(clock) * .5; // turn to show the runner
@@ -1194,12 +1206,14 @@ function update(dt) {
   $('tip').textContent = state !== 'race' ? '' : player.under ? 'SHORTCUT!' : !next ? '' : next.d0 - player.d < 11 ? 'TAP SLIDE NOW' : 'Shortcut ahead';
   $('time').textContent = time.toFixed(1) + 's';
   $('gems').textContent = '◆ ' + collected;
-  $('pos').textContent = (profile.name ? profile.name + ' · ' : '') + (player.d >= rival.d ? '1st' : '2nd');
-  const slowing = state === 'race' && rival.slow > 0;
-  $('slowfx').classList.toggle('on', slowing);
+  const place_ = 1 + foes().filter(r => r.d > player.d).length;
+  $('pos').textContent = (profile.name ? profile.name + ' · ' : '') + ['1st', '2nd', '3rd', '4th'][place_ - 1];
+  const left = Math.max(0, ...foes().map(r => r.slow)), slowing = state === 'race' && left > 0;
+  $('slowfx').classList.toggle('on', slowing || (state === 'race' && player.slow > 0));
+  if (state === 'race' && player.slow > 0) $('tip').textContent = 'A CHRONO CORE SLOWED YOU!';
   $('bc').hidden = !player.cores && !slowing;
   $('bc').disabled = slowing || !player.cores;
-  $('bc').textContent = slowing ? `SLOW ${Math.ceil(rival.slow)}` : `SLOW ×${player.cores}`;
+  $('bc').textContent = slowing ? `SLOW ${Math.ceil(left)}` : `SLOW ×${player.cores}`;
   $('bp').disabled = !player.held;
   $('bp').textContent = player.held ? player.held.toUpperCase() : 'POWER';
   const artifactControls = $('artifact-controls');
@@ -1218,7 +1232,10 @@ function quality(dt) {
   slowFor = engine.getFps() < 40 ? slowFor + dt : Math.max(0, slowFor - dt);
   if (slowFor < 3) return;
   lite = true; halo.dispose();
-  for (const r of [player, rival]) r.root.getChildMeshes(false).forEach(m => { m.renderOutline = false; });
+  for (const r of runners) r.root.getChildMeshes(false).forEach(m => { m.renderOutline = false; });
   engine.setHardwareScalingLevel(1.3);
 }
-engine.runRenderLoop(() => { quality(Math.min(.5, engine.getDeltaTime() / 1000)); update(Math.min(.05, engine.getDeltaTime() / 1000)); scene.render(); });
+engine.runRenderLoop(() => { quality(Math.min(.5, engine.getDeltaTime() / 1000)); // In a live race a slow phone takes several small steps, so it keeps pace with the others
+  let left = Math.min(net?.active ? .5 : .05, engine.getDeltaTime() / 1000);
+  do { update(Math.min(.05, left)); left -= .05; } while (left > .001);
+  scene.render(); });

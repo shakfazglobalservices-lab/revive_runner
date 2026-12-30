@@ -8,6 +8,7 @@
   const say = text => { label.textContent = text; };
   if (!window.supabase) return say('Saved on this device only');
   const db = window.supabase.createClient(URL_, KEY);
+  window.cloudDb = db; // live.js uses the same connection
   let uid = null, ready = false, busy = false, timer = 0, channel = null, catalogChannel = null;
 
   const read = key => { try { return +localStorage.getItem(key) || 0; } catch { return 0; } };

@@ -34,4 +34,6 @@ can be activated once per race. The Magnet Array pulls gems for 10, 20, or 30 se
 on its level. The Artifact Forge also supports selling for gems plus rank credit, and swapping
 for an unowned lower-cost artifact.
 
+Play live: one player creates a room and shares the 4-letter code or invite link; 2 to 4 players race on the host's difficulty and distance. It uses Supabase Realtime broadcast and presence, so it needs no tables. `live.js` holds it.
+
 `game.js` holds the game and `cloud.js` the online saving. Change the cache name in `sw.js` after every update.
