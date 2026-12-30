@@ -2,7 +2,7 @@
 (() => {
   const $id = id => document.getElementById(id);
   const splash = $id('splash'), text = $id('loadtext'), fill = $id('fill');
-  const files = ['babylon.js', 'artifacts.js', 'icons.js', 'game.js', 'profile.js', 'supabase.js', 'cloud.js', 'live.js'];
+  const files = ['babylon.js', 'artifacts.js', 'icons.js', 'robot.js', 'game.js', 'profile.js', 'supabase.js', 'cloud.js', 'live.js'];
   const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   const shown = performance.now();
   let done = 0, ready = false;

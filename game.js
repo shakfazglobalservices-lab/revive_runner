@@ -45,7 +45,21 @@ const cap = (h, r, x, y, z, m, p) => place(B.MeshBuilder.CreateCapsule('c', { he
 
 // Soft glow around neon parts only
 const halo = new B.GlowLayer('glow', scene, { mainTextureFixedSize: 256, blurKernelSize: 24 });
-halo.intensity = .65;
+halo.intensity = .72;
+// Premium lighting/post-processing pass: subtle bloom, contrast, and FXAA.
+// Keep the pipeline light enough for mid-range mobile devices.
+try {
+  const renderFx = new B.DefaultRenderingPipeline('revived-render-fx', true, scene, [camera]);
+  renderFx.fxaaEnabled = true;
+  renderFx.samples = 1;
+  renderFx.bloomEnabled = true;
+  renderFx.bloomThreshold = .78;
+  renderFx.bloomWeight = .22;
+  renderFx.bloomKernel = 48;
+  renderFx.imageProcessingEnabled = true;
+  renderFx.imageProcessing.exposure = 1.04;
+  renderFx.imageProcessing.contrast = 1.12;
+} catch (e) { console.warn('Optional post-processing unavailable; using base renderer.', e); }
 halo.customEmissiveColorSelector = (mesh, sub, m, out) => {
   const e = m && m.neon ? m.emissiveColor : null;
   out.set(e ? e.r : 0, e ? e.g : 0, e ? e.b : 0, e ? 1 : 0);
@@ -379,7 +393,7 @@ function joint(x, y, parent) {
 const suitMetal = gloss('metal', '#cdd6ee', .18, .7), suitDark = gloss('dark', '#2a3154', .2, .25);
 const glass = gloss('glass', '#9fdcff', .1, 1, .2), face = gloss('face', '#a9714f', .22, .12), hair = gloss('hair', '#1c1210', .1, .1);
 glass.backFaceCulling = true;
-function makeRunner(color, z) {
+function makeRunnerLegacy(color, z) {
   const root = joint(0, 0, null), body = joint(0, 0, root), suit = mat(color, .4), white = mat('#ffffff', .9);
   const cloth = gloss('cloth' + z, '#eef2ff', .16, .3);
   cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), B.Color3.FromHexString(color), .68);
@@ -438,9 +452,27 @@ function makeRunner(color, z) {
     ring(.19, .045, 0, -len + .07, 0, suit, b);
     orb(.17, 0, -len - .02, .01, suitDark, b, 10).scaling.set(.9, 1.1, 1);
   }));
+  // Layered exoskeleton: hard plates sit over the soft suit so the runner reads as a sci-fi combat robot.
+  const armorMaterial = gloss('exo-armor' + z, '#d9e9ff', .32, .85), armorGlow = mat('#b9f8ff', 1);
+  armorMaterial.diffuseColor = B.Color3.Lerp(new B.Color3(.08, .12, .25), B.Color3.FromHexString(color), .34);
+  armorMaterial.emissiveColor = armorMaterial.diffuseColor.scale(.3);
+  const armor = [];
+  const plate = (w, h, d, x, y, z0, rot = 0) => { const p = box(w, h, d, x, y, z0, armorMaterial, torso); p.rotation.z = rot; armor.push(p); return p; };
+  plate(.25, .48, .13, -.2, .47, .24, -.12); plate(.25, .48, .13, .2, .47, .24, .12);
+  plate(.22, .34, .14, -.16, .12, .25, -.08); plate(.22, .34, .14, .16, .12, .25, .08);
+  [-.38, .38].forEach(x => { const shoulder = orb(.32, x, .62, .04, armorMaterial, torso, 12); shoulder.scaling.set(1.05, .78, .9); armor.push(shoulder); });
+  [-.15, .15].forEach(x => { plate(.19, .36, .15, x, -.2, .18); plate(.17, .4, .14, x, -.65, .18); });
+  // Hexagonal reactor cells echo the reference design and remain visible at game scale.
+  [-.12, 0, .12].forEach((x, i) => {
+    const cell = ring(.13, .028, x, .57 + (i % 2) * .11, .315, armorGlow, torso); cell.rotation.x = Math.PI / 2; armor.push(cell);
+    orb(.035, x, .57 + (i % 2) * .11, .325, mat(i === 1 ? '#ffffff' : '#4deaff', 1), torso, 6);
+  });
+  const visorLight = box(.22, .035, .018, 0, 1.02, .29, mat('#dfffff', 1), torso);
+  armor.push(visorLight);
   const bubble = ball(2.3, 0, 1.1, 0, mat('#4aa8ff', .8, .22), root);
-  return { root, body, hips, torso, legs, arms, bubble, cloth, flames, z, phase: z };
+  return { root, body, hips, torso, legs, arms, bubble, cloth, flames, armor, armorMaterial, z, phase: z };
 }
+const makeRunner = window.makeRobotRunner || makeRunnerLegacy;
 const player = makeRunner('#2ee6ff', -.45), rival = makeRunner('#ff9b2e', 1.15);
 const runners = [player, rival]; // live.js adds more when a room has three or four players
 let net = null, shared = null; // set by live.js; shared = the host's race settings
@@ -569,6 +601,10 @@ function wear(look = profile) {
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
   player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .68);
   player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.26);
+  if (player.armorMaterial) {
+    player.armorMaterial.diffuseColor = B.Color3.Lerp(new B.Color3(.06, .1, .2), c, .42);
+    player.armorMaterial.emissiveColor = player.armorMaterial.diffuseColor.scale(.34);
+  }
   Object.values(headParts).flat().forEach(m => m.setEnabled(false));
   (headParts[look.helmet] || headParts.Visor).forEach(m => m.setEnabled(true));
   seams.forEach(m => m.setEnabled(rank() >= 1));
