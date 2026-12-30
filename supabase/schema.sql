@@ -1,6 +1,7 @@
 -- Neon Exile: player profiles. Paste into Supabase > SQL Editor and press Run. Safe to run again.
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
+  player_code text,
   name text not null default '' check (char_length(name) <= 14),
   wallet int not null default 0 check (wallet >= 0),
   total int not null default 0 check (total >= 0),
@@ -24,6 +25,9 @@ alter table public.profiles add column if not exists stats jsonb not null defaul
 alter table public.profiles add column if not exists friends jsonb not null default '[]' check (pg_column_size(friends) <= 10000);
 alter table public.profiles add column if not exists layout jsonb not null default '{}' check (pg_column_size(layout) <= 5000);
 alter table public.profiles add column if not exists since bigint not null default 0;
+alter table public.profiles add column if not exists player_code text;
+update public.profiles set player_code = upper(substr(replace(id::text, '-', ''), 1, 8)) where player_code is null;
+create unique index if not exists profiles_player_code_key on public.profiles(player_code);
 
 -- Each player can only see and change their own row
 alter table public.profiles enable row level security;
@@ -53,12 +57,13 @@ grant select, insert, update on public.profiles to authenticated;
 
 -- Public, read-only runner card lookup. Short IDs shown in the UI are UUID prefixes.
 create or replace function public.player_card(code text)
-returns table(id uuid, name text, total int, saved_at bigint)
+returns table(id uuid, player_code text, name text, total int, saved_at bigint)
 language sql security definer set search_path = public
 as $$
-  select p.id, p.name, p.total, p.saved_at
+  select p.id, p.player_code, p.name, p.total, p.saved_at
   from public.profiles p
-  where lower(replace(p.id::text, '-', '')) like lower(replace(trim(code), '-', '')) || '%'
+  where lower(p.player_code) = lower(replace(trim(code), '-', ''))
+     or lower(replace(p.id::text, '-', '')) like lower(replace(trim(code), '-', '')) || '%'
      or lower(p.id::text) = lower(trim(code))
   order by p.saved_at desc
   limit 1
@@ -101,9 +106,9 @@ begin
   if source_id is null then raise exception 'No valid transfer code'; end if;
   if source_id = owner then raise exception 'This is already the active device'; end if;
   select * into source from public.profiles where id = source_id;
-  insert into public.profiles(id, name, wallet, total, owned, suit, helmet, trail, artifacts, equipped_artifacts, best, stats, friends, layout, since, saved_at)
-    values (owner, source.name, source.wallet, source.total, source.owned, source.suit, source.helmet, source.trail, source.artifacts, source.equipped_artifacts, source.best, source.stats, source.friends, source.layout, source.since, source.saved_at)
-    on conflict (id) do update set name=excluded.name, wallet=excluded.wallet, total=excluded.total, owned=excluded.owned, suit=excluded.suit, helmet=excluded.helmet, trail=excluded.trail, artifacts=excluded.artifacts, equipped_artifacts=excluded.equipped_artifacts, best=excluded.best, stats=excluded.stats, friends=excluded.friends, layout=excluded.layout, since=excluded.since, saved_at=excluded.saved_at;
+  insert into public.profiles(id, player_code, name, wallet, total, owned, suit, helmet, trail, artifacts, equipped_artifacts, best, stats, friends, layout, since, saved_at)
+    values (owner, upper(substr(replace(owner::text, '-', ''), 1, 8)), source.name, source.wallet, source.total, source.owned, source.suit, source.helmet, source.trail, source.artifacts, source.equipped_artifacts, source.best, source.stats, source.friends, source.layout, source.since, source.saved_at)
+    on conflict (id) do update set player_code=excluded.player_code, name=excluded.name, wallet=excluded.wallet, total=excluded.total, owned=excluded.owned, suit=excluded.suit, helmet=excluded.helmet, trail=excluded.trail, artifacts=excluded.artifacts, equipped_artifacts=excluded.equipped_artifacts, best=excluded.best, stats=excluded.stats, friends=excluded.friends, layout=excluded.layout, since=excluded.since, saved_at=excluded.saved_at;
   update public.profile_transfer_codes set used_at = now() where code = upper(trim(transfer_code));
   return true;
 end $$;

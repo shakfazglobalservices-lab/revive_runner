@@ -6,7 +6,13 @@
   const FIELDS = ['name', 'wallet', 'total', 'owned', 'suit', 'helmet', 'trail', 'artifacts', 'stats', 'friends', 'layout', 'since'];
   const label = document.getElementById('cloud');
   const say = text => { label.textContent = text; };
-  if (!window.supabase) return say('Saved on this device only');
+  window.cloudSync = { ready: false, error: null };
+  if (!window.supabase?.createClient) {
+    window.cloudSync.error = 'Supabase client did not load';
+    window.createProfileTransferCode = async () => { throw new Error(window.cloudSync.error); };
+    window.claimProfileTransferCode = async () => { throw new Error(window.cloudSync.error); };
+    return say('Saved on this device only · cloud client missing');
+  }
   const db = window.supabase.createClient(URL_, KEY);
 window.cloudDb = db;
   window.cloudDb = db; // live.js uses the same connection
@@ -19,12 +25,13 @@ window.cloudDb = db;
     .filter(e => /\d/.test(e[1])));
   const fail = error => {
     console.warn('Cloud save:', error);
+    window.cloudSync.ready = false; window.cloudSync.error = error?.message || error?.code || 'Cloud request failed';
     const why = error.code === 'anonymous_provider_disabled' ? 'guest sign-in is not switched on'
       : ['PGRST205', '42P01'].includes(error.code) ? 'the profiles table is not created yet'
       : 'cannot reach the server';
     say(`Saved on this device · cloud off: ${why}`);
   };
-  const done = () => say(`Cloud save on · ID ${uid.slice(0, 8)}`);
+  const done = () => { window.cloudSync.ready = true; window.cloudSync.error = null; say(`Cloud save on · ID ${(window.playerCode || uid).slice(0, 8)}`); };
 
   // The newer copy wins; best times keep the faster of the two
   function merge(row, force = false) {
@@ -79,7 +86,7 @@ window.cloudDb = db;
   }
 
   async function push() {
-    const row = { id: uid, best: bests(), saved_at: profile.saved_at || Date.now() };
+    const row = { id: uid, player_code: window.playerCode || uid.replaceAll('-', '').slice(0, 8).toUpperCase(), best: bests(), saved_at: profile.saved_at || Date.now() };
     for (const f of FIELDS) row[f] = profile[f];
     row.equipped_artifacts = profile.equippedArtifacts || [];
     const { error } = await db.from('profiles').upsert(row);
@@ -98,15 +105,16 @@ window.cloudDb = db;
         if (error) throw error;
         session = data.session;
       }
-      uid = session.user.id; window.playerId = uid;
+      uid = session.user.id; window.playerId = uid; window.playerCode = uid.replaceAll('-', '').slice(0, 8).toUpperCase();
       await loadCatalog();
       subscribeCatalog();
       const { data: row, error } = await db.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (error) throw error;
-      if (row) merge(row);
+      if (row) { merge(row); window.playerCode = row.player_code || window.playerCode; if (state === 'profile' && typeof renderProfile === 'function') renderProfile(); }
       const { data: revived } = await db.from('revived_records').select('time,replay,race_length').eq('approved', true).order('time', { ascending: true }).limit(1).maybeSingle();
       window.setRevivedRecord?.(revived || null);
       ready = true;
+      window.cloudSync.ready = true; window.cloudSync.error = null;
       subscribe();
       await push();
     } catch (error) { fail(error); }
@@ -126,11 +134,13 @@ window.cloudDb = db;
     return !!data;
   };
   window.createProfileTransferCode = async () => {
+    if (!ready || !uid) throw new Error(window.cloudSync.error || 'Cloud profile is still connecting');
     const { data, error } = await db.rpc('create_profile_transfer_code');
     if (error) throw error;
     return Array.isArray(data) ? data[0]?.code : data?.code || data;
   };
   window.claimProfileTransferCode = async code => {
+    if (!ready || !uid) throw new Error(window.cloudSync.error || 'Cloud profile is still connecting');
     const { data, error } = await db.rpc('claim_profile_transfer_code', { transfer_code: String(code || '').trim().toUpperCase() });
     if (error) throw error;
     await window.reloadCloudProfile();

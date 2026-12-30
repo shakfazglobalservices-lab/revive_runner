@@ -44,7 +44,7 @@ function renderProfile() {
   $('prof-fill').style.width = (next ? Math.min(100, (profile.total - RANKS[i][0]) / (next[0] - RANKS[i][0]) * 100) : 100) + '%';
   $('prof-next').textContent = next ? `${next[0] - profile.total} gems to ${next[1]}` : 'Top rank reached';
   ICONS.set($('prof-avatar'), 'helmet', profile.helmet);
-  const id = window.playerId || '';
+  const id = window.playerCode || window.playerId || '';
   $('prof-id').textContent = id ? id.slice(0, 8).toUpperCase() : 'Connecting…';
   $('prof-id').title = id;
   $('prof-since').textContent = 'Runner since ' + new Date(profile.since).toLocaleDateString();
@@ -117,7 +117,7 @@ $('friend-add').onsubmit = async e => {
   e.preventDefault();
   const input = $('friend-code'), note = $('friend-note'), code = input.value.trim().toLowerCase();
   if (!/^[0-9a-f-]{8,36}$/.test(code)) { note.textContent = 'Enter a friend ID (at least 8 characters).'; return; }
-  if ((window.playerId || '').startsWith(code)) { note.textContent = "That's your own ID."; return; }
+  if ((window.playerCode || window.playerId || '').replaceAll('-', '').toLowerCase().startsWith(code.replaceAll('-', ''))) { note.textContent = "That's your own ID."; return; }
   if (profile.friends.some(f => f.id.startsWith(code) || code.startsWith(f.id))) { note.textContent = 'Already on your list.'; return; }
   note.textContent = 'Looking up runner…';
   const card = await lookup(code);
@@ -127,7 +127,7 @@ $('friend-add').onsubmit = async e => {
   save(); input.value = ''; note.textContent = `${card?.name || 'Runner'} added.`; renderFriends();
 };
 $('prof-copy').onclick = async () => {
-  const id = window.playerId; if (!id) return;
+  const id = window.playerCode || window.playerId; if (!id) return;
   try { await navigator.clipboard.writeText(id); $('prof-copy').textContent = 'Copied'; } catch { $('prof-copy').textContent = id; }
   setTimeout(() => { $('prof-copy').textContent = 'Copy ID'; }, 1600);
 };
@@ -137,7 +137,7 @@ $('prof-transfer').onclick = async () => {
   try {
     const code = await window.createProfileTransferCode();
     note.textContent = `Transfer code: ${code}. Enter it on the other device within 15 minutes.`;
-  } catch (e) { note.textContent = 'Transfer codes require cloud sync to be enabled.'; console.warn(e); }
+  } catch (e) { note.textContent = `Cloud error: ${e?.message || 'connection unavailable'}`; console.warn(e); }
 };
 $('prof-import').onclick = async () => {
   const input = $('prof-import-code'), note = transferNote(), code = input.value.trim();
@@ -146,7 +146,7 @@ $('prof-import').onclick = async () => {
   try {
     await window.claimProfileTransferCode(code);
     input.value = ''; renderProfile(); note.textContent = 'Profile imported. This device now uses that runner profile.';
-  } catch (e) { note.textContent = e?.message?.includes('No valid') ? 'That code is invalid or expired.' : 'Profile import failed. Check cloud sync and try again.'; console.warn(e); }
+  } catch (e) { note.textContent = e?.message?.includes('No valid') ? 'That code is invalid or expired.' : `Cloud error: ${e?.message || 'profile import failed'}`; console.warn(e); }
 };
 function openProfile() {
   state = 'profile'; app.classList.add('shopping');
