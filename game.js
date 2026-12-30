@@ -68,7 +68,7 @@ const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const shortcuts = [{ d0: 170, d1: 235 }, { d0: 465, d1: 530 }], DEEP = -3.6;
 // World: everything on the track is stored by distance d, shown at x = dir * d
 const world = new B.TransformNode('world', scene);
-const hazards = [], platforms = [], slopes = [], pits = [], slipperyZones = [], gems = [], pickups = [], lines = [], pads = [], finishParts = [];
+const hazards = [], platforms = [], slopes = [], pits = [], slipperyZones = [], gems = [], arenaGems = [], pickups = [], lines = [], pads = [], finishParts = [];
 // Raised line to run on
 function rail(d0, d1, y) {
   platforms.push({ d0, d1, y });
@@ -345,6 +345,10 @@ function gem(d, y) {
   place(m, d, y, 0, mat('#4dffb0', .85), world);
   gems.push({ d, y, mesh: m });
 }
+function arenaGem(d, y) {
+  const m = B.MeshBuilder.CreatePolyhedron('arena-g', { type: 1, size: .25 }, scene);
+  place(m, d, y, 0, mat('#ffd84a', 1), world); arenaGems.push({ d, y, mesh: m, taken: false }); m.setEnabled(false);
+}
 const POWERS = { shield: '#4aa8ff', boost: '#ffd84a', magnet: '#ff4ad2', boots: '#ff8a1f' };
 const SLOW = .5, cores = [];
 function core(d) {
@@ -468,7 +472,7 @@ const RANKS = [
   [25000, 'Astral'], [30000, 'Nebula'], [36000, 'Supernova'], [43000, 'Eclipse'], [51000, 'Legend'], [60000, 'Mythic'], [75000, 'Revived']
 ];
 const DEFAULT_ARTIFACTS = [
-  { id: 'gemAmplifier', name: 'Gem Amplifier', icon: '◆×', max: 3, costs: [12000, 28000, 60000], desc: 'Multiplies gems collected by ×1.5, ×2, then ×3.' },
+  { id: 'gemAmplifier', name: 'Gem Amplifier', icon: '◆×', max: 3, costs: [12000, 28000, 60000], desc: 'Multiplies gems collected by ×2, ×5, then ×10.' },
   { id: 'jetpack', name: 'Jet Harness', icon: '✦', max: 3, costs: [18000, 36000, 80000], desc: 'Activating the artifact launches an automatic jet boost.' },
   { id: 'hovercar', name: 'Hovercar Pod', icon: '▰', max: 3, costs: [24000, 50000, 100000], desc: 'Adds automatic cruising speed and collision protection.' },
   { id: 'helipad', name: 'Helipad Beacon', icon: '✈', max: 3, costs: [20000, 45000, 90000], desc: 'Summons a lift at race start and softens hard landings.' },
@@ -576,7 +580,7 @@ const tail = Array.from({ length: 24 }, () => { const m = box(.2, .2, .08, 0, -9
 let nextTail = 0, tailClock = 0;
 function drawTail(dt) {
   const kind = profile.trail, colour = item('trail', kind)[2];
-  if ((colour || player.line) && state === 'race' && (tailClock += dt) > .025) {
+  if ((colour || player.line) && (state === 'race' || state === 'arena') && (tailClock += dt) > .025) {
     tailClock = 0;
     const s = tail[nextTail++ % tail.length], jitter = kind === 'Sparks' ? Math.random() - .5 : 0;
     s.m.material = mat(player.line ? '#ffd84a' : colour, 1); s.t = .4;
@@ -719,6 +723,27 @@ $('open').onclick = () => {
   $('panel').hidden = true; $('store').hidden = true; $('shop').hidden = false; $('name').value = profile.name; shop();
 };
 $('openStore').onclick = () => { state = 'store'; app.classList.add('shopping'); $('panel').hidden = true; $('shop').hidden = true; $('store').hidden = false; renderArtifacts(); };
+function arenaTickets() { return Math.max(0, Math.floor((profile.stats?.wins || 0) / 10) - (profile.stats?.arenaRuns || 0)); }
+function updateArenaButton() {
+  const n = arenaTickets(), b = $('openArena'); if (!b) return;
+  b.textContent = `Gem Arena · ${n} ticket${n === 1 ? '' : 's'}`; b.disabled = !n;
+  $('arena-tickets').textContent = `${n} entr${n === 1 ? 'y' : 'ies'} available · one ticket per 10 wins`;
+}
+function openArena() { updateArenaButton(); state = 'arena-menu'; app.classList.add('shopping'); $('panel').hidden = true; $('arena').hidden = false; }
+function closeArena() { state = 'menu'; app.classList.remove('shopping'); $('arena').hidden = true; $('panel').hidden = false; }
+function startArena() {
+  if (!arenaTickets()) return;
+  try { audio = audio || new AudioContext(); audio.resume(); } catch {}
+  profile.stats.arenaRuns = (profile.stats.arenaRuns || 0) + 1; save();
+  arenaOldHazards = hazards.map(h => h.active); hazards.forEach(h => { h.active = false; h.mesh.setEnabled(false); h.back?.setEnabled(false); });
+  raceLength = ARENA_LENGTH; arenaCollected = 0; collected = 0; time = 0; reset(player); reset(rival);
+  for (const g of arenaGems) { g.taken = false; g.mesh.position.set(g.d, g.y, 0); g.mesh.setEnabled(true); }
+  state = 'arena'; $('arena').hidden = true; app.classList.remove('shopping'); $('panel').hidden = true; renderArtifactControls();
+  updateArenaButton(); sfx.power();
+}
+$('openArena').onclick = openArena;
+$('arena-close').onclick = closeArena;
+$('arena-start').onclick = startArena;
 $('closeStore').onclick = () => { state = 'menu'; app.classList.remove('shopping'); $('store').hidden = true; $('panel').hidden = false; };
 for (const section of document.querySelectorAll('#shop details')) section.addEventListener('toggle', () => { if (state === 'shop') shop(); });
 $('done').onclick = () => {
@@ -867,7 +892,8 @@ const sfx = {
   beat: n => tone(n % 4 ? 110 : 82, 50, .12, 'triangle', .09)
 };
 
-let state = 'menu', time = 0, count = 0, collected = 0, shake = 0, beat = 0;
+const ARENA_LENGTH = 520;
+let state = 'menu', time = 0, count = 0, collected = 0, shake = 0, beat = 0, arenaCollected = 0, arenaOldHazards = [];
 function reset(r) {
   Object.assign(r, { d: 0, y: 0, vy: 0, jumps: 0, slide: 0, stun: 0, safe: 0, boost: 0, shield: 0, magnet: 0, slow: 0, line: false, smash: 0, cool: 0, momentum: 1, onSlope: false, onSlippery: false, under: null, chosen: new Set(), broke: new Set(), held: null, cores: 0, tick: 0, done: null, seen: null, again: null, artifactUsed: new Set(), fx: {}, fxLevel: {}, glide: 0, portal: null, gemFrac: 0, rope: null, pull: null });
 }
@@ -940,7 +966,7 @@ function usePower() {
   sfx.power();
 }
 function useArtifact(id) {
-  if (state !== 'race' || !artifactEquipped(id) || player.artifactUsed.has(id)) return;
+  if ((state !== 'race' && state !== 'arena') || !artifactEquipped(id) || player.artifactUsed.has(id)) return;
   if (!FX.activate(player, id, artifactLevel(id))) return;
   player.artifactUsed.add(id); renderArtifactControls();
 }
@@ -949,7 +975,7 @@ function useNextArtifact() {
   if (id) useArtifact(id);
 }
 function act(a) {
-  if (state !== 'race') return;
+  if (state !== 'race' && state !== 'arena') return;
   if (a === 'jump') jump(player);
   if (a === 'slide') slide(player);
   if (a === 'smash') smash(player);
@@ -959,7 +985,7 @@ function act(a) {
 }
 addEventListener('keydown', e => {
   const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power', r: 'artifact', q: 'core', Shift: 'core' }[e.key];
-  if (a && state === 'race') { e.preventDefault(); if (!e.repeat) act(a); }
+  if (a && (state === 'race' || state === 'arena')) { e.preventDefault(); if (!e.repeat) act(a); }
 });
 for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['bm', 'smash'], ['bc', 'core']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
 let touch = null;
@@ -1041,8 +1067,8 @@ function groundAt(r, from = r.y) {
   return floor;
 }
 const speedOf = (r, pace) => {
-  const onSlope = !r.under && slopes.some(s => r.d > s.d0 && r.d < s.d1); r.onSlope = onSlope;
-  const onSlippery = !r.under && slipperyZones.some(s => r.d > s.d0 && r.d < s.d1); r.onSlippery = onSlippery;
+  const onSlope = state !== 'arena' && !r.under && slopes.some(s => r.d > s.d0 && r.d < s.d1); r.onSlope = onSlope;
+  const onSlippery = state !== 'arena' && !r.under && slipperyZones.some(s => r.d > s.d0 && r.d < s.d1); r.onSlippery = onSlippery;
   const grips = FX.on(r, 'slopeGrips'), slopeFactor = onSlope ? .72 + (grips ? r === player ? .09 * artifactLevel('slopeGrips') : .18 : 0) : 1;
   const slipperyFactor = onSlippery && !grips ? .8 : 1;
   const vehicleFactor = FX.speed(r);
@@ -1066,7 +1092,7 @@ function step(r, dt, pace) {
   const floor = groundAt(r, before); // judged from where the runner was, so a fall cannot slip through a track
   if (!flying && r.y <= floor && (floor !== 0 || before >= -.05)) { r.y = floor; r.vy = 0; r.jumps = 0; }
   if (r.under && r.y > DEEP + 1) { r.y = DEEP + 1; r.vy = Math.min(r.vy, 0); } // tunnel roof
-  const hole = !r.under && !flying && pits.find(p => r.d > p.d0 && r.d < p.d1);
+  const hole = state !== 'arena' && !r.under && !flying && pits.find(p => r.d > p.d0 && r.d < p.d1);
   if (hole && r.y <= .12 && r.vy <= 0 && !r.safe && !FX.immune(r)) {
     r.stun = .55; r.safe = .9; r.momentum = .72; r.y = -1.25; r.vy = 13; r.d = Math.max(old, r.d - 2);
     burst(dir * r.d, .4, '#ff304f'); if (r === player) { shake = .35; sfx.hit(); }
@@ -1112,7 +1138,7 @@ function step(r, dt, pace) {
 function draw(r, dt) {
   r.root.position.set(dir * r.d, r.y, r.z);
   r.root.rotation.y = dir * (Math.PI / 2 + .34); // turned a little toward us
-  const running = (state === 'race' || r.remote) && r.done === null, staging = state === 'count' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
+  const running = (state === 'race' || state === 'arena' || r.remote) && r.done === null, staging = state === 'count' && r.done === null, air = r.vy !== 0, sliding = r.slide > 0 && !air;
   if (running) r.phase += dt * speedOf(r, 1) * 1.15 * (r.slow ? SLOW : 1);
   const s = running ? Math.sin(r.phase) : 0;
   const thrust = air || r.boost > 0;
@@ -1169,6 +1195,15 @@ function finish() {
   if (net?.active) net.finished();
   (won ? [523, 659, 784, 1046] : [392, 330, 262]).forEach((f, i) => tone(f, f, .18, 'triangle', .12, i * .13));
 }
+function finishArena() {
+  const earned = arenaCollected;
+  state = 'menu'; hazards.forEach((h, i) => { h.active = arenaOldHazards[i]; h.mesh.setEnabled(h.active); h.back?.setEnabled(h.active); });
+  for (const g of arenaGems) g.mesh.setEnabled(false);
+  profile.wallet += earned; profile.total += earned; profile.stats.gems = (profile.stats.gems || 0) + earned; save(); wear(); updateArenaButton();
+  $('msg').innerHTML = `Gem Arena complete!<br>${earned} gems secured · Wallet ◆ ${profile.wallet}`;
+  reset(player); $('panel').hidden = false; raceLength = RACE_LENGTHS[0]; collected = 0; renderArtifactControls();
+  tone(523, 1046, .3, 'triangle', .13);
+}
 
 // Landscape game: when the phone is held upright, turn the whole game sideways
 function fit() {
@@ -1180,12 +1215,27 @@ addEventListener('resize', fit);
 let clock = 0, cx = 0, lift = 0;
 function update(dt) {
   clock += dt;
+  if (state === 'menu') updateArenaButton();
   const pace = LEVELS[level].pace;
   if (state === 'count') {
     const was = Math.ceil(count); count -= dt;
     if (Math.ceil(count) !== was && count > 0) tone(520, 520, .12, 'sine', .1);
     $('count').textContent = Math.ceil(count);
     if (count <= 0) { state = 'race'; $('count').textContent = ''; tone(1040, 1040, .25, 'sine', .12); }
+  } else if (state === 'arena') {
+    time += dt; step(player, dt, 1.08);
+    for (const g of arenaGems) {
+      if (g.taken) continue;
+      const dd = g.mesh.position.x - player.d, dy = g.mesh.position.y - (player.y + 1);
+      const magnetLevel = FX.magnetLevel(player), pullRange = magnetLevel ? 16 + magnetLevel * 2 : player.magnet ? 7 : 0;
+      if (pullRange && dd > -4 && dd < pullRange) { const pullSpeed = magnetLevel ? 5 + magnetLevel * 2.5 : 12; g.mesh.position.x -= dd * Math.min(1, dt * pullSpeed); g.mesh.position.y -= dy * Math.min(1, dt * pullSpeed); }
+      if (Math.abs(dd) < .8 && Math.abs(dy) < 1.2) {
+        g.taken = true; g.mesh.setEnabled(false);
+        const gemLevel = artifactEffect('gemAmplifier'), multiplier = gemLevel ? [2, 5, 10][gemLevel - 1] : 1;
+        arenaCollected += multiplier; FX.pop('+' + multiplier, g.mesh.position.x * dir, g.mesh.position.y + .5, '#ffd84a'); sfx.gem();
+      }
+    }
+    if (player.d >= raceLength) finishArena();
   } else if (state === 'race') {
     time += dt;
     step(player, dt * (player.slow ? SLOW : 1), 1); // a rival's Chrono Core can slow you in a live race
@@ -1212,7 +1262,7 @@ function update(dt) {
       }
       if (Math.abs(dd) < .8 && Math.abs(dy) < (player.slide ? .7 : 1.1)) {
         g.taken = true; g.mesh.setEnabled(false);
-        const gemLevel = artifactEffect('gemAmplifier'), multiplier = gemLevel ? [1.5, 2, 3][gemLevel - 1] : 1;
+        const gemLevel = artifactEffect('gemAmplifier'), multiplier = gemLevel ? [2, 5, 10][gemLevel - 1] : 1;
         player.gemFrac += multiplier; const won = Math.floor(player.gemFrac); player.gemFrac -= won;
         collected += won; if (gemLevel) FX.pop('+' + won, g.mesh.position.x * dir, g.mesh.position.y + .5, '#ffd84a'); sfx.gem(); burst(dir * player.d, g.mesh.position.y, '#4dffb0');
       }
@@ -1227,6 +1277,7 @@ function update(dt) {
     h.mesh.position.y = y; h.y0 = y - .35; h.y1 = y + .35;
   }
   for (const g of gems) if (!g.taken) g.mesh.rotation.y += dt * 3;
+  for (const g of arenaGems) if (!g.taken) g.mesh.rotation.y += dt * 4;
   for (const p of pickups) p.mesh.rotation.y += dt * 2;
   for (const c of cores) { c.rings[0].rotation.x += dt * 2.4; c.rings[1].rotation.z += dt * 3.1; c.mesh.position.y = 1.15 + Math.sin(clock * 3 + c.d) * .14; }
   if (net?.active) net.tick(dt);
@@ -1269,7 +1320,7 @@ function update(dt) {
   const next = shortcuts.find(s => player.d > s.d0 - 30 && player.d < s.d0);
   $('tip').textContent = state !== 'race' ? '' : player.under ? 'SHORTCUT!' : !next ? '' : next.d0 - player.d < 11 ? 'TAP SLIDE NOW' : 'Shortcut ahead';
   $('time').textContent = time.toFixed(1) + 's';
-  $('gems').textContent = '◆ ' + collected;
+  $('gems').textContent = '◆ ' + (state === 'arena' ? arenaCollected : collected);
   const place_ = 1 + foes().filter(r => r.d > player.d).length;
   $('pos').textContent = (profile.name ? profile.name + ' · ' : '') + ['1st', '2nd', '3rd', '4th'][place_ - 1];
   const left = Math.max(0, ...foes().map(r => r.slow)), slowing = state === 'race' && left > 0;
@@ -1282,14 +1333,16 @@ function update(dt) {
   $('bp').disabled = !arranging && !player.held;
   $('bp').textContent = player.held ? player.held.toUpperCase() : 'POWER';
   const artifactControls = $('artifact-controls');
-  artifactControls.hidden = state !== 'race' || !profile.equippedArtifacts.length;
+  artifactControls.hidden = (state !== 'race' && state !== 'arena') || !profile.equippedArtifacts.length;
   for (const [id, r] of [['me', player], ['foe', rival]]) {
     const pct = Math.min(100, r.d / raceLength * 100) + '%';
     $(id).style.right = dir < 0 ? pct : 'auto'; $(id).style.left = dir < 0 ? 'auto' : pct;
     $(id).style.marginLeft = '-6px';
   }
 }
-choose(level); reset(player); reset(rival); buildWorld(); orient(); wear(); fit();
+choose(level); reset(player); reset(rival); buildWorld();
+for (let d = 18, i = 0; d < ARENA_LENGTH - 8; d += 11, i++) arenaGem(d, .72 + (i % 4) * .18);
+orient(); wear(); fit(); updateArenaButton();
 // The runner card on the ready screen; redrawn only when something on it changes
 let shownCard = '';
 function homeCard() {

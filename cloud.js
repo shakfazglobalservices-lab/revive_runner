@@ -3,7 +3,7 @@
 (() => {
   const URL_ = 'https://nkjtvkhbcgshvbeiotiq.supabase.co';
   const KEY = 'sb_publishable_fLjPOW81FIis_9BgLsa0Cw_-zcrlwdy';
-  const FIELDS = ['name', 'wallet', 'total', 'owned', 'suit', 'helmet', 'trail', 'artifacts'];
+  const FIELDS = ['name', 'wallet', 'total', 'owned', 'suit', 'helmet', 'trail', 'artifacts', 'stats', 'friends', 'layout', 'since'];
   const label = document.getElementById('cloud');
   const say = text => { label.textContent = text; };
   if (!window.supabase) return say('Saved on this device only');
@@ -39,12 +39,16 @@ window.cloudDb = db;
     if (!force && row.saved_at <= (profile.saved_at || 0)) return;
     for (const f of FIELDS) if (row[f] !== undefined && row[f] !== null) profile[f] = row[f];
     profile.artifacts = profile.artifacts && typeof profile.artifacts === 'object' ? profile.artifacts : {};
+    profile.stats = profile.stats && typeof profile.stats === 'object' ? profile.stats : {};
+    profile.friends = Array.isArray(profile.friends) ? profile.friends : [];
+    profile.layout = profile.layout && typeof profile.layout === 'object' ? profile.layout : {};
     profile.equippedArtifacts = Array.isArray(row.equipped_artifacts) ? row.equipped_artifacts : [];
     profile.saved_at = row.saved_at;
     try { localStorage.setItem('ne-profile', JSON.stringify(profile)); } catch {}
     document.getElementById('name').value = profile.name;
     wear();
     if (state === 'shop') shop();
+    if (state === 'profile' && typeof renderProfile === 'function') renderProfile();
     document.getElementById('rank').textContent = `${RANKS[rank()][1]} · ◆ ${profile.wallet}`;
   }
 
@@ -113,6 +117,24 @@ window.cloudDb = db;
   window.onSave = () => {
     clearTimeout(timer);
     timer = setTimeout(() => ready ? push().catch(fail) : connect(), 1200);
+  };
+  window.reloadCloudProfile = async () => {
+    if (!uid) return false;
+    const { data, error } = await db.from('profiles').select('*').eq('id', uid).maybeSingle();
+    if (error) throw error;
+    if (data) merge(data, true);
+    return !!data;
+  };
+  window.createProfileTransferCode = async () => {
+    const { data, error } = await db.rpc('create_profile_transfer_code');
+    if (error) throw error;
+    return Array.isArray(data) ? data[0]?.code : data?.code || data;
+  };
+  window.claimProfileTransferCode = async code => {
+    const { data, error } = await db.rpc('claim_profile_transfer_code', { transfer_code: String(code || '').trim().toUpperCase() });
+    if (error) throw error;
+    await window.reloadCloudProfile();
+    return data;
   };
   addEventListener('online', () => window.onSave());
   connect();

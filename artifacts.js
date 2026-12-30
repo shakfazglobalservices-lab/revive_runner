@@ -10,7 +10,7 @@ const FX = (() => {
     immunity: l => 4 + l * 2.5, flashSpeed: l => 1.5 + l * .75, ropePull: () => 1.1
   };
   const SAYS = {
-    gemAmplifier: l => `GEM AMPLIFIER · every gem counts ×${[1.5, 2, 3][l - 1] || 3}`,
+    gemAmplifier: l => `GEM AMPLIFIER · every gem counts ×${[2, 5, 10][l - 1] || 10}`,
     jetpack: () => 'JET HARNESS · flying over every obstacle', hovercar: () => 'HOVERCAR · fast cruise, nothing can stop you',
     helipad: () => 'AIRLIFT · hold on, soft landing after', portalCore: () => 'PORTAL OPEN · step through',
     glassKata: () => 'GLASS-KATA · your blade cuts glass by itself', chronoLens: () => 'CHRONO LENS · time slows for your rivals',

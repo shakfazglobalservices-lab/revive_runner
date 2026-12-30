@@ -3,7 +3,7 @@ const LEVEL_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard', veryhard: 'V
 const PADS = ['bs', 'bp', 'bm', 'bj', 'bc'];
 const PAD_NAMES = { bs: 'Slide', bp: 'Power', bm: 'Smash', bj: 'Jump', bc: 'Slow' };
 
-profile.stats = Object.assign({ races: 0, wins: 0, podiums: 0, liveRaces: 0, liveWins: 0, bestPlace: 0, streak: 0, bestStreak: 0, gems: 0, artifactsUsed: 0 }, profile.stats || {});
+profile.stats = Object.assign({ races: 0, wins: 0, podiums: 0, liveRaces: 0, liveWins: 0, bestPlace: 0, streak: 0, bestStreak: 0, gems: 0, artifactsUsed: 0, arenaRuns: 0 }, profile.stats || {});
 profile.friends = Array.isArray(profile.friends) ? profile.friends : [];
 profile.layout = profile.layout && typeof profile.layout === 'object' ? profile.layout : {};
 profile.since = profile.since || Date.now();
@@ -18,6 +18,7 @@ function recordRace({ live, won, place, field }) {
     s.bestPlace = s.bestPlace ? Math.min(s.bestPlace, place) : place;
     s.lastLive = { place, field, at: Date.now() };
   }
+  window.updateArenaButton?.();
 }
 
 const fmt = t => t ? `${(+t).toFixed(1)}s` : '—';
@@ -129,6 +130,23 @@ $('prof-copy').onclick = async () => {
   const id = window.playerId; if (!id) return;
   try { await navigator.clipboard.writeText(id); $('prof-copy').textContent = 'Copied'; } catch { $('prof-copy').textContent = id; }
   setTimeout(() => { $('prof-copy').textContent = 'Copy ID'; }, 1600);
+};
+const transferNote = () => $('prof-transfer-note');
+$('prof-transfer').onclick = async () => {
+  const note = transferNote(); note.textContent = 'Creating a one-time transfer code…';
+  try {
+    const code = await window.createProfileTransferCode();
+    note.textContent = `Transfer code: ${code}. Enter it on the other device within 15 minutes.`;
+  } catch (e) { note.textContent = 'Transfer codes require cloud sync to be enabled.'; console.warn(e); }
+};
+$('prof-import').onclick = async () => {
+  const input = $('prof-import-code'), note = transferNote(), code = input.value.trim();
+  if (!code) { note.textContent = 'Enter the transfer code from your other device.'; return; }
+  note.textContent = 'Importing profile…';
+  try {
+    await window.claimProfileTransferCode(code);
+    input.value = ''; renderProfile(); note.textContent = 'Profile imported. This device now uses that runner profile.';
+  } catch (e) { note.textContent = e?.message?.includes('No valid') ? 'That code is invalid or expired.' : 'Profile import failed. Check cloud sync and try again.'; console.warn(e); }
 };
 function openProfile() {
   state = 'profile'; app.classList.add('shopping');
