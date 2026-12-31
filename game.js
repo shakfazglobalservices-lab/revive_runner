@@ -21,7 +21,8 @@ const LEVELS = {
   superhard: { pace: 1.08, miss: .008, short: .94, reaction: .23, power: .82 },
   impossible: { pace: 1.11, miss: .002, short: .985, reaction: .18, power: .94 }
 };
-let level = 'normal', muted = false, raceLength = 720, raceMode = 'bot';
+let level = 'normal', muted = false, raceLength = 720, raceMode = 'bot', selectedRaceLength = 0;
+window.selectedRaceLength = selectedRaceLength;
 const dir = 1; // runners head to the right of the screen
 
 const mats = {};
@@ -967,12 +968,14 @@ function start() {
   if (shared) choose(shared.level);
   // A ghost only makes sense over the distance it was run on
   const solo = !net?.active;
-  const lengths = solo && raceMode === 'ghost' ? RACE_LENGTHS.filter(l => runs[l]) : solo && raceMode === 'revived' && RACE_LENGTHS.includes(revivedRun?.length) ? [revivedRun.length] : RACE_LENGTHS;
-  raceLength = shared ? shared.length : lengths[Math.floor(Math.random() * lengths.length)];
+  const lengths = solo && raceMode === 'ghost' ? RACE_LENGTHS.filter(l => runs[l]) : RACE_LENGTHS;
+  const requestedLength = shared?.length || selectedRaceLength;
+  raceLength = requestedLength && lengths.includes(+requestedLength) ? +requestedLength : lengths[Math.floor(Math.random() * lengths.length)];
   finishParts.forEach((mesh, i) => { mesh.position.x = raceLength; mesh.material = mat(i === 2 ? '#ffffff' : level === 'easy' ? '#4dffb0' : level === 'impossible' ? '#ff3d55' : '#ffd84a', .9); });
   applyEnvironment(shared?.seed);
   reset(player); reset(rival); renderArtifactControls();
   time = 0; count = 3; collected = 0; state = 'count';
+  autoUntil = 0; $('race-tools').hidden = false; $('pause-screen').hidden = true;
   tape = []; ghost = !solo ? null : raceMode === 'ghost' ? runs[raceLength] : raceMode === 'revived' && revivedRun?.length === raceLength ? revivedRun : null;
   for (const g of [...gems, ...pickups]) { g.taken = false; g.mesh.setEnabled(true); g.mesh.position.set(g.d, g.y ?? .9, 0); }
   const density = level === 'easy' ? .78 : level === 'normal' ? .92 : 1;
@@ -1027,8 +1030,39 @@ function act(a) {
   if (a === 'artifact') useNextArtifact();
   if (a === 'core') useCore();
 }
+let pauseReturnState = null, autoUntil = 0;
+function togglePause() {
+  if (state !== 'race' && state !== 'count' && state !== 'paused') return;
+  if (state === 'paused') { state = pauseReturnState || 'race'; pauseReturnState = null; $('pause-screen').hidden = true; $('pause').textContent = 'Ⅱ'; return; }
+  pauseReturnState = state; state = 'paused'; $('pause-screen').hidden = false; $('pause').textContent = '▶';
+}
+function quitRace() {
+  autoUntil = 0; $('race-tools').hidden = true; $('pause-screen').hidden = true; $('count').textContent = '';
+  if (net?.active && net.quitRace) return net.quitRace();
+  state = 'menu'; reset(player); reset(rival); $('panel').hidden = false; showRival(); renderArtifactControls();
+  $('msg').textContent = 'Race cancelled. Choose a length and start when ready.';
+}
+function autoPlay() {
+  if (state !== 'race') return;
+  autoUntil = time + 10; $('autoplay').classList.add('on'); $('autoplay').textContent = 'AUTO 10s';
+}
+function autoThink() {
+  if (autoUntil <= time) { autoUntil = 0; $('autoplay').classList.remove('on'); $('autoplay').textContent = 'AUTO 10s'; return; }
+  think(player, speedOf(player, 1));
+  if (player.held) useBotPower(player);
+  $('autoplay').textContent = `AUTO ${Math.ceil(autoUntil - time)}s`;
+}
+$('pause').onclick = togglePause;
+$('resume-race').onclick = togglePause;
+$('quit-race').onclick = quitRace;
+$('autoplay').onclick = autoPlay;
+for (const button of document.querySelectorAll('#race-length button')) button.onclick = () => {
+  selectedRaceLength = +button.dataset.len || 0; window.selectedRaceLength = selectedRaceLength;
+  document.querySelectorAll('#race-length button').forEach(b => b.setAttribute('aria-pressed', b === button));
+};
 addEventListener('keydown', e => {
   const a = { ArrowUp: 'jump', w: 'jump', ' ': 'jump', ArrowDown: 'slide', s: 'slide', ArrowRight: 'smash', d: 'smash', x: 'smash', Enter: 'power', e: 'power', r: 'artifact', q: 'core', Shift: 'core' }[e.key];
+  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { e.preventDefault(); togglePause(); return; }
   if (a && (state === 'race' || state === 'arena')) { e.preventDefault(); if (!e.repeat) act(a); }
 });
 for (const [id, a] of [['bj', 'jump'], ['bs', 'slide'], ['bp', 'power'], ['bm', 'smash'], ['bc', 'core']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); act(a); });
@@ -1216,6 +1250,7 @@ function draw(r, dt) {
 }
 function finish() {
   state = 'menu';
+  autoUntil = 0; $('race-tools').hidden = true; $('pause-screen').hidden = true;
   const before = rank();
   profile.wallet += collected; profile.total += collected; wear();
   player.fx = {}; player.portal = null; player.glide = 0;
@@ -1241,7 +1276,7 @@ function finish() {
 }
 function finishArena() {
   const earned = arenaCollected;
-  state = 'menu'; hazards.forEach((h, i) => { h.active = arenaOldHazards[i]; h.mesh.setEnabled(h.active); h.back?.setEnabled(h.active); });
+  state = 'menu'; $('race-tools').hidden = true; $('pause-screen').hidden = true; hazards.forEach((h, i) => { h.active = arenaOldHazards[i]; h.mesh.setEnabled(h.active); h.back?.setEnabled(h.active); });
   for (const g of arenaGems) g.mesh.setEnabled(false);
   profile.wallet += earned; profile.total += earned; profile.stats.gems = (profile.stats.gems || 0) + earned; save(); wear(); updateArenaButton();
   $('msg').innerHTML = `Gem Arena complete!<br>${earned} gems secured · Wallet ◆ ${profile.wallet}`;
@@ -1282,6 +1317,7 @@ function update(dt) {
     if (player.d >= raceLength) finishArena();
   } else if (state === 'race') {
     time += dt;
+    autoThink();
     step(player, dt * (player.slow ? SLOW : 1), 1); // a rival's Chrono Core can slow you in a live race
     player.slow = Math.max(0, player.slow - dt);
     record();
@@ -1324,7 +1360,7 @@ function update(dt) {
   for (const g of arenaGems) if (!g.taken) g.mesh.rotation.y += dt * 4;
   for (const p of pickups) p.mesh.rotation.y += dt * 2;
   for (const c of cores) { c.rings[0].rotation.x += dt * 2.4; c.rings[1].rotation.z += dt * 3.1; c.mesh.position.y = 1.15 + Math.sin(clock * 3 + c.d) * .14; }
-  if (net?.active) net.tick(dt);
+  if (net?.active && state !== 'paused') net.tick(dt);
   runners.forEach(r => draw(r, dt));
   // Keep the runner near the trailing edge so there is room to see what is coming
   cx = dir * (player.d + W * .24);

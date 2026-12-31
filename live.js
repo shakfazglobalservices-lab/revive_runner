@@ -59,6 +59,7 @@
     el('lstart').hidden = !channel || host() !== me || racing;
     el('lstart').disabled = ready < 2;
     el('lstart').textContent = finishedAt ? 'Race again' : 'Start race';
+    document.querySelectorAll('#live-race-length button').forEach(b => { b.disabled = host() !== me || racing; b.setAttribute('aria-pressed', (+b.dataset.len || 0) === (+selectedRaceLength || 0)); });
     if (channel && !finishedAt && !racing) say(people.length < 2 ? 'Share this code. Waiting for a friend…' : host() === me ? 'Start when everyone is in.' : 'Waiting for the host to start…');
   }
 
@@ -169,7 +170,7 @@
     for (const o of others.values()) o.dot.remove();
     others.clear();
     slots.forEach((r, i) => { reset(r); r.remote = false; r.away = i > 0; });
-    if (state === 'count' || state === 'race') { state = 'menu'; el('count').textContent = ''; }
+    if (state === 'count' || state === 'race' || state === 'paused') { state = 'menu'; el('count').textContent = ''; }
     reset(player); showRival(); list();
   }
   function close() {
@@ -183,17 +184,28 @@
   }
 
   const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
-  net = { active: false, foes: () => [...others.values()].filter(o => o.runner.remote && !o.left).map(o => o.runner), tick, finished, slow: secs => send('slow', { secs }) };
+  function quitRace() {
+    clearInterval(sender); racing = false; finishedAt = 0; state = 'menu'; el('count').textContent = '';
+    autoUntil = 0; el('pause-screen').hidden = true; el('race-tools').hidden = true;
+    reset(player); showRival(); for (const o of others.values()) { reset(o.runner); o.done = null; o.target = null; o.left = false; }
+    track(); el('panel').hidden = true; el('live').hidden = false; list(); say('Race ended. The room is ready for another race.');
+  }
+  net = { active: false, foes: () => [...others.values()].filter(o => o.runner.remote && !o.left).map(o => o.runner), tick, finished, quitRace, slow: secs => send('slow', { secs }) };
   el('friends').onclick = () => { open(); };
   el('lcreate').onclick = () => join(newCode());
   el('ljoin').onclick = () => {
     const wanted = el('lcode').value.trim().toUpperCase();
     /^[A-Z0-9]{4}$/.test(wanted) ? join(wanted) : say('A room code has 4 letters or numbers.');
   };
+  for (const button of document.querySelectorAll('#live-race-length button')) button.onclick = () => {
+    if (host() !== me || racing) return;
+    selectedRaceLength = +button.dataset.len || 0; window.selectedRaceLength = selectedRaceLength;
+    document.querySelectorAll('#live-race-length button').forEach(b => b.setAttribute('aria-pressed', b === button)); list();
+  };
   el('lstart').onclick = () => {
     const ids = people.filter(p => !p.racing).map(p => p.key);
     if (ids.length < 2) return;
-    const race = { level, length: RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)], seed: Math.random() };
+    const race = { level, length: selectedRaceLength && RACE_LENGTHS.includes(+selectedRaceLength) ? +selectedRaceLength : RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)], seed: Math.random() };
     send('start', { ids, race }); begin(ids, race);
   };
   el('lleave').onclick = () => channel ? (leave(), el('lmsg').style.whiteSpace = '', say('You left the room.')) : close();
