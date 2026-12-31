@@ -8,10 +8,10 @@ window.makeRobotRunner = function makeRobotRunner(color, z) {
 
   // cloth = pearl armour plates, armorMaterial = midnight under-body. The suit kit recolours both.
   const cloth = gloss('android-plate' + z, color, .3, .9), under = gloss('android-under' + z, '#101a3c', .24, .7);
-  cloth.diffuseColor = C.Lerp(new C(.93, .95, 1), tint, .5); cloth.emissiveColor = cloth.diffuseColor.scale(.06);
-  under.diffuseColor = C.Lerp(new C(.06, .1, .22), tint, .22); under.emissiveColor = under.diffuseColor.scale(.22);
+  cloth.diffuseColor = C.Lerp(new C(.9, .92, .96), tint, .3); cloth.emissiveColor = cloth.diffuseColor.scale(.04);
+  under.diffuseColor = C.Lerp(new C(.05, .08, .22), tint, .08); under.emissiveColor = under.diffuseColor.scale(.22);
   cloth.specularPower = under.specularPower = 110;
-  for (const m of [cloth, under]) m.emissiveFresnelParameters = new B.FresnelParameters({ bias: .15, power: 2.8, leftColor: new C(1.7, 1.9, 2.4), rightColor: new C(.55, .6, .72) });
+  for (const m of [cloth, under]) m.emissiveFresnelParameters = new B.FresnelParameters({ bias: .15, power: 2.8, leftColor: new C(1.35, 1.5, 2.1), rightColor: new C(.5, .55, .66) });
   const silver = gloss('android-silver' + z, '#8fa3c8', .35, 1), visor = gloss('android-visor' + z, '#031226', .1, 1);
   const light = new B.StandardMaterial('android-light' + z, scene);
   light.diffuseColor = C.Black(); light.specularColor = C.Black(); light.emissiveColor = C.Lerp(tint, C.White(), .25); light.neon = true;
@@ -98,5 +98,7 @@ window.makeRobotRunner = function makeRobotRunner(color, z) {
 
   const headGear = joint(0, 1.0, torso); headGear.scaling.setAll(.72);    // head kits are fitted here
   const bubble = ball(2.3, 0, 1.1, 0, mat('#4aa8ff', .8, .22), root);
-  return { root, body, hips, torso, legs, arms, bubble, cloth, flames, armor: [], armorMaterial: under, headGear, z, phase: z };
+  // shell = the code-built body, hidden once the sculpted model takes over
+  const shellMeshes = body.getChildMeshes(false).filter(m => !flames.some(f => m.isDescendantOf(f)));
+  return { root, body, hips, torso, legs, arms, bubble, cloth, flames, armor: [], armorMaterial: under, visor, silver, light, shell: shellMeshes, headGear, z, phase: z };
 };

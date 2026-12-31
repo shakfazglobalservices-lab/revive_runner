@@ -572,6 +572,8 @@ if (player.headGear) {
   lift('Crown', .27); lift('Halo', .25); lift('Wings', .16, -.17); lift('Crescent', .12);
   lift('Horns', .17); lift('Spikes', .17); lift('Comet', .1, -.15);
 }
+// The sculpted model's shoulders sit lower on the chest than the code-built ones
+player.onModel = () => armour.forEach(m => { m.position.y = .52; });
 // Rank upgrades everyone can see: glowing seams, then armour, then an aura
 const seams = [-.14, .14].map(x => box(.03, .2, .025, x * 1.25, .42, .155, mat('#ffffff', 1), player.torso));
 const armour = [-.34, .34].map(x => ball(.14, x * .9, .77, 0, mat('#ffd84a', .6), player.torso));
@@ -593,6 +595,7 @@ function updateRankDisplay() {
   ctx.fillStyle = '#a9c8df'; ctx.font = '24px system-ui'; ctx.fillText(next ? `${next[0] - profile.total} gems to ${next[1]}` : 'MAXIMUM RANK', 256, 190); rankTexture.update();
 }
 
+window.runnerReady = window.RunnerModel?.load();
 // A dark edge around each runner, and a shadow to plant them on the ground
 function dress(r) {
   for (const m of r.root.getChildMeshes(false)) {
@@ -606,10 +609,10 @@ runners.forEach(dress);
 function wear(look = profile) {
   const c = B.Color3.FromHexString(item('suit', look.suit)[2]);
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
-  player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .5);
-  player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.06);
+  player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.9, .92, .96), c, .3);
+  player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.04);
   if (player.armorMaterial) {
-    player.armorMaterial.diffuseColor = B.Color3.Lerp(new B.Color3(.06, .1, .22), c, .22);
+    player.armorMaterial.diffuseColor = B.Color3.Lerp(new B.Color3(.05, .08, .22), c, .08);
     player.armorMaterial.emissiveColor = player.armorMaterial.diffuseColor.scale(.22);
   }
   Object.values(headParts).flat().forEach(m => m.setEnabled(false));
@@ -1205,6 +1208,7 @@ function draw(r, dt) {
     if (r.smash && i) { shoulder.rotation.x = -1.6; elbow.rotation.x = 0; }
     if (r.smash && !i) { shoulder.rotation.x = .85; elbow.rotation.x = -1.25; }
   });
+  window.RunnerModel?.animate(r, { sliding, air, staging, running, clock });
   FX.draw(r, dt);
   r.root.setEnabled(!(r.stun && Math.floor(r.phase * 2) % 2));
   r.bubble.setEnabled(r.shield > 0 || r.boost > 0 || r.slow > 0);
