@@ -40,6 +40,7 @@
         others.set(key, { i, runner, dot: i ? dot : { remove() {} }, target: null, done: null });
       }
       others.get(key).name = p.name;
+      others.get(key).runner.tier = p.tier;
     }
     const busy = new Set([...others.values()].filter(o => !o.left).map(o => o.runner));
     slots.forEach(r => { r.away = !busy.has(r); });
@@ -63,7 +64,7 @@
     if (channel && !finishedAt && !racing) say(people.length < 2 ? 'Share this code. Waiting for a friend…' : host() === me ? 'Start when everyone is in.' : 'Waiting for the host to start…');
   }
 
-  const track = () => channel?.track({ name: profile.name || 'Runner ' + me.slice(0, 3).toUpperCase(), since, racing });
+  const track = () => channel?.track({ name: profile.name || 'Runner ' + me.slice(0, 3).toUpperCase(), since, racing, tier: window.RunnerModel?.tierFor(rank()) || 0 });
 
   function join(wanted) {
     const db = window.cloudDb;
@@ -75,7 +76,7 @@
       if (channel !== room) return;
       people = Object.entries(room.presenceState())
         .map(([key, metas]) => ({ key, ...metas[metas.length - 1] }))
-        .map(p => ({ key: p.key, name: String(p.name || 'Runner').slice(0, 14), since: num(p.since, 0, 9e15), racing: !!p.racing }))
+        .map(p => ({ key: p.key, name: String(p.name || 'Runner').slice(0, 14), since: num(p.since, 0, 9e15), racing: !!p.racing, tier: Math.round(num(p.tier, 0, 2)) }))
         .sort((a, b) => a.since - b.since || a.key.localeCompare(b.key));
       if (people.findIndex(p => p.key === me) >= MAX) { leave(); return say('That room is full.'); }
       people = people.slice(0, MAX);

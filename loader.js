@@ -2,7 +2,7 @@
 (() => {
   const $id = id => document.getElementById(id);
   const splash = $id('splash'), text = $id('loadtext'), fill = $id('fill');
-  const files = ['babylon.js', 'artifacts.js', 'icons.js', 'robot.js', 'game.js', 'profile.js', 'supabase.js', 'cloud.js', 'live.js'];
+  const files = ['babylon.js', 'artifacts.js', 'icons.js', 'gltf-loader.js', 'robot.js', 'model.js', 'game.js', 'profile.js', 'tiers.js', 'supabase.js', 'cloud.js', 'live.js'];
   const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   const shown = performance.now();
   let done = 0, ready = false;
@@ -32,6 +32,8 @@
         await load(src);
         fill.style.width = Math.round(++done / files.length * 92) + '%';
       }
+      // Give the runner model a moment; the game still starts without it on a slow link
+      await Promise.race([window.runnerReady, new Promise(next => setTimeout(next, 6000))]);
       await paint();
       await new Promise(next => setTimeout(next, Math.max(0, 1800 - (performance.now() - shown))));
       fill.style.width = '100%';
