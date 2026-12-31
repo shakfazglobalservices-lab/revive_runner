@@ -295,6 +295,7 @@ html,body{background:#030617;color:#edf7ff;font-family:Inter,"Segoe UI",system-u
 #setup{display:flex;flex-direction:column;gap:10px}.command-panel{width:100%}#setup>.two{order:3;gap:8px}#setup>.two button{min-height:44px;border-radius:14px!important}.command-panel #level{grid-template-columns:repeat(3,1fr)}#panel #go{order:4;width:100%;min-height:66px;margin-top:4px;border-radius:18px;font-size:clamp(16px,2cqw,24px);box-shadow:0 0 30px #ffb93855,0 7px 0 #8a4a06}
 #panel #go::after{content:'  »';font-size:1.2em}.home-top h1{z-index:3}@media(max-width:900px){#panel{grid-template-columns:minmax(150px,27cqw) minmax(0,1fr) minmax(190px,31cqw)}.home-button-grid button{min-height:42px;font-size:10px;padding-left:48px!important}.home-button-grid button::before{left:7px;top:6px;width:28px;height:28px}.command-panel summary{font-size:10px}}
 </style>
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
 <div id="app">
@@ -310,23 +311,45 @@ html,body{background:#030617;color:#edf7ff;font-family:Inter,"Segoe UI",system-u
 <div id="race-tools" hidden><button id="autoplay" title="Auto play for 10 seconds">AUTO 10s</button><button id="pause" title="Pause race">Ⅱ</button></div>
 <section id="pause-screen" hidden role="dialog" aria-label="Race paused"><div class="pause-card"><b>RACE PAUSED</b><small id="pause-note">Take a breath, runner.</small><div class="opts"><button id="resume-race">Resume</button><button id="quit-race">Quit race</button></div></div></section>
 <button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button><div id="artifact-controls" aria-label="Artifact controllers"></div>
-<div id="panel">
-<header class="home-top"><h1>REVIVED <span>RUNNER</span></h1><button id="mute" class="chip">Sound: on</button></header>
-<aside class="glass" id="pcard">
-<div class="who"><i id="prank">1</i><div><b id="pname">Runner</b><small id="ptitle">Rookie</small></div><em id="pgems">◆ 0</em></div>
-<div class="meter"><i id="pfill"></i></div><small id="pnext"></small>
-<div class="home-actions">
-<div class="home-utility-row"><div class="loadout" id="pload"></div><button id="openArena" class="arena-home"><span class="arena-home-icon">◆</span><b>GEM ARENA</b><small id="arena-home-caption">0 tickets</small></button></div>
-<div class="home-button-grid"><button id="open">My runner</button><button id="openStore">Artifact store</button><button id="openProfile">Profile &amp; friends</button><button id="openLayout">Arrange controls</button></div>
+<div id="panel" class="cmd">
+<header class="brand"><h1>REVIVED<span>RUNNER</span></h1></header>
+<div class="bar">
+<button type="button" class="me" id="mecard" aria-label="Your profile"><img id="pavatar" src="models/thumb-1.jpg" alt=""><span><b id="pname">Runner</b><small><i>LV <u id="prank">1</u></i> <q id="ptitle">Rookie</q></small><span class="meter"><i id="pfill"></i></span></span><em id="pgems">◆ 0</em></button>
+<button type="button" class="cog" data-open="settings" aria-label="Settings">⚙</button>
 </div>
-</aside>
-<div class="home-mid"><p id="msg">JUMP twice to double jump · SLIDE at green hatches · SMASH glass</p></div>
-<aside class="glass" id="setup">
-<details class="command-panel" open><summary><i class="command-icon">⚡</i><span>Race difficulty</span><em>Choose</em></summary><div id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div></details>
-<details class="command-panel" open><summary><i class="command-icon">◈</i><span>Race length</span><em>Choose</em></summary><div id="race-length"><button data-len="0" aria-pressed="true">Random</button><button data-len="720">720m</button><button data-len="960">960m</button><button data-len="1200">1200m</button><button data-len="1500">1500m</button></div></details>
-<div class="two"><button id="vs">Rival: Bot</button><button id="friends">Play live</button></div>
-<button id="go">Start race</button>
-</aside>
+<nav class="side left">
+<button type="button" class="nav" data-open="runner" aria-haspopup="dialog"><img src="ui/runner.webp" alt=""><span><b>Runner</b><small>Customize your runner</small></span><i>›</i></button>
+<button type="button" class="nav" data-open="gems" aria-haspopup="dialog"><img src="ui/gems.webp" alt=""><span><b>Gems</b><small>Get more gems</small></span><i>›</i></button>
+<button type="button" class="nav" data-open="store" aria-haspopup="dialog"><img src="ui/store.webp" alt=""><span><b>Store</b><small>Buy items</small></span><i>›</i></button>
+<button type="button" class="nav" data-open="friends" aria-haspopup="dialog"><img src="ui/friends.webp" alt=""><span><b>Friends</b><small>Connect &amp; play</small></span><i>›</i></button>
+</nav>
+<nav class="side right">
+<button type="button" class="nav" data-open="arena" aria-haspopup="dialog"><img src="ui/arena.webp" alt=""><span><b>Arena</b><small>Compete online</small></span><i>›</i></button>
+<button type="button" class="nav" data-open="achievements" aria-haspopup="dialog"><img src="ui/achievements.webp" alt=""><span><b>Achievements</b><small>Track progress</small></span><i>›</i></button>
+<button type="button" class="nav" data-open="settings" aria-haspopup="dialog"><img src="ui/settings.webp" alt=""><span><b>Settings</b><small>Adjust options</small></span><i>›</i></button>
+<button type="button" class="nav" data-open="missions" aria-haspopup="dialog"><img src="ui/missions.webp" alt=""><span><b>Missions</b><small>Complete tasks</small></span><i>›</i><em hidden></em></button>
+</nav>
+<button type="button" class="daily nav" data-open="daily" aria-haspopup="dialog"><img src="ui/daily.webp" alt=""><span><b>Daily Reward</b><small id="daily-caption">Claim your reward</small></span><i>»</i><em hidden></em></button>
+<p id="msg" role="status">JUMP twice to double jump · SLIDE at green hatches · SMASH glass</p>
+<div class="launch">
+<button type="button" class="setup-chip" data-open="setup" aria-haspopup="dialog"><span id="setup-summary">Normal · Random · Bot</span><b>Race setup ›</b></button>
+<button id="go" aria-label="Start race">Start race</button>
+</div>
+<div id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+<div class="sheet">
+<header><img id="drawer-icon" src="ui/runner.webp" alt=""><h2 id="drawer-title">Runner</h2><button type="button" id="drawer-close" aria-label="Close">✕</button></header>
+<section data-drawer="runner"><button id="open" class="row">Customize runner<small>Suit, head, trail and name</small></button><button type="button" class="row" id="show-androids">Androids<small>See what your next rank unlocks</small></button><div class="loadout" id="pload"></div><p class="note" id="pnext"></p></section>
+<section data-drawer="gems"><p class="big" id="wallet-line">◆ 0</p><button id="openArena" class="row"><b>GEM ARENA</b><small id="arena-home-caption">0 tickets</small></button><button type="button" class="row" data-go="daily">Daily reward<small>Free gems every day</small></button><button type="button" class="row" data-go="missions">Missions<small>Earn gems by playing</small></button></section>
+<section data-drawer="store"><button id="openStore" class="row">Artifact store<small>Buy, upgrade and equip race technology</small></button></section>
+<section data-drawer="friends"><button type="button" class="row" id="show-friends">My friends<small>Add friends by player ID</small></button><button type="button" class="row" data-click="friends">Race a friend<small>Create or join a live room</small></button></section>
+<section data-drawer="arena"><button id="friends" class="row">Play live<small>Race 2 to 4 players online</small></button><button type="button" class="row" data-click="openArena">Gem Arena<small>One entry for every 10 wins</small></button></section>
+<section data-drawer="achievements"><div id="ach-list"></div><button type="button" class="row" data-click="openProfile">Records and career<small>Best times and stats</small></button></section>
+<section data-drawer="settings"><button id="mute" class="row">Sound: on</button><button id="openLayout" class="row">Arrange controls<small>Move and resize race buttons</small></button><button id="openProfile" class="row">Profile<small>Player ID and device transfer</small></button></section>
+<section data-drawer="missions"><div id="mission-list"></div><p class="note">New missions every day.</p></section>
+<section data-drawer="daily"><p class="big" id="daily-amount">◆ 50</p><p class="note" id="daily-note"></p><button type="button" class="row primary" id="daily-claim">Claim reward</button></section>
+<section data-drawer="setup"><h3>Difficulty</h3><div id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div><h3>Race length</h3><div id="race-length"><button data-len="0" aria-pressed="true">Random</button><button data-len="720">720m</button><button data-len="960">960m</button><button data-len="1200">1200m</button><button data-len="1500">1500m</button></div><h3>Rival</h3><button id="vs" class="row">Rival: Bot</button></section>
+</div>
+</div>
 </div>
 <section id="arena" hidden role="dialog" aria-label="Gem Arena"><div class="arena-card"><div class="arena-kicker">BONUS DIMENSION</div><h2>GEM <span>ARENA</span></h2><p>No obstacles. No rival. Run through a safe field of gems and keep every gem you collect.</p><b id="arena-tickets">0 entries available</b><div class="opts"><button id="arena-start">Enter Arena</button><button id="arena-close">Back</button></div></div></section>
 <div id="live" hidden><h1>LIVE <span>RACE</span></h1>

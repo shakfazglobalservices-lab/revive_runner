@@ -1392,9 +1392,11 @@ function update(dt) {
   }
   if (home) {
     const px = dir * player.d, narrow = app.clientWidth / app.clientHeight < 1.9;
-    camera.position.set(px - .1, player.y + 1.2, narrow ? -10.2 : -9); camera.rotation.set(.055, 0, 0);
-    player.root.rotation.y = 2.35 + Math.sin(clock * .7) * .45;
+    camera.position.set(px, player.y + 1.5, narrow ? -8.8 : -8); camera.rotation.set(.055, 0, 0);
+    player.root.rotation.y = 2.85 + Math.sin(clock * .5) * .22; // nearly facing you, with a slow sway
+    player.root.position.y = player.y + .27; player.shadow.position.y = .285; // up on the platform
   }
+  window.Pedestal?.update(home, dir * player.d, clock);
   space(dt);
   for (const s of streaks) {
     const flash = FX.on(player, 'flashSpeed');

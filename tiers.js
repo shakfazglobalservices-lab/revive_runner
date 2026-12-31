@@ -55,7 +55,7 @@
     const i = tierFor(rank()), next = TIERS[i + 1], key = `${i}|${profile.total}`;
     if (key !== shown) {
       shown = key; thumb.src = `models/thumb-${i + 1}.jpg`; title.textContent = `${TIERS[i].name} Android ›`;
-      sub.textContent = next ? `${next.name} unlocks in ${fmt(needs(next) - profile.total)} gems` : 'Top android unlocked';
+      sub.textContent = next ? `${next.name}: ${fmt(needs(next) - profile.total)} ◆ to go` : 'Top android unlocked';
     }
     // Celebrate a new android once, the next time the ready screen is up
     let seen = 0; try { seen = +localStorage.getItem(SEEN) || 0; } catch {}
