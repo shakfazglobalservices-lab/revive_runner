@@ -565,9 +565,16 @@ addHead('Knight', () => [box(.12, .42, .08, 0, 1.04, .28, mat('#c8d4ff', .8), pl
 addHead('Orbiter', () => [ring(1.05, .035, 0, .9, 0, mat('#ff4ad2', 1), player.torso), orb(.1, .5, .9, 0, mat('#ffd84a', 1), player.torso)]);
 addHead('Wings', () => [-1, 1].map(x => { const w = box(.08, .38, .3, x * .4, 1.03, 0, mat('#7fffd4', .8), player.torso); w.rotation.z = x * .55; return w; }));
 addHead('Crescent', () => [ring(.58, .09, 0, 1.16, 0, mat('#e8f4ff', 1), player.torso)]);
+// Head kits were sized around a head at height 1.05; refit them to the smaller helmet
+if (player.headGear) {
+  Object.values(headParts).flat().forEach(m => { m.position.y -= 1.05; m.parent = player.headGear; });
+  const lift = (name, y, z = 0) => headParts[name].forEach(m => { m.position.y += y; m.position.z += z; });
+  lift('Crown', .27); lift('Halo', .25); lift('Wings', .16, -.17); lift('Crescent', .12);
+  lift('Horns', .17); lift('Spikes', .17); lift('Comet', .1, -.15);
+}
 // Rank upgrades everyone can see: glowing seams, then armour, then an aura
-const seams = [-.14, .14].map(x => box(.035, .34, .025, x * 1.45, .4, .19, mat('#ffffff', 1), player.torso));
-const armour = [-.34, .34].map(x => ball(.27, x * 1.05, .77, 0, mat('#ffd84a', .6), player.torso));
+const seams = [-.14, .14].map(x => box(.03, .2, .025, x * 1.25, .42, .155, mat('#ffffff', 1), player.torso));
+const armour = [-.34, .34].map(x => ball(.14, x * .9, .77, 0, mat('#ffd84a', .6), player.torso));
 const aura = place(B.MeshBuilder.CreateTorus('a', { diameter: 1.4, thickness: .05, tessellation: 32 }, scene), 0, .08, 0, mat('#ffd84a', 1), player.root);
 const rankBadge = joint(-1.45, 2.05, player.root);
 const rankRing = ring(1.05, .065, 0, 0, .08, mat('#ffd84a', 1), rankBadge);
@@ -590,7 +597,7 @@ function updateRankDisplay() {
 function dress(r) {
   for (const m of r.root.getChildMeshes(false)) {
     if (m === r.bubble || m.material === glass || m.material.neon || m.getBoundingInfo().boundingSphere.radius < .09) continue;
-    m.renderOutline = true; m.outlineWidth = .022; m.outlineColor = new B.Color3(.015, .02, .07);
+    m.renderOutline = true; m.outlineWidth = .015; m.outlineColor = new B.Color3(.015, .02, .07);
   }
   r.shadow = place(B.MeshBuilder.CreateDisc('shadow', { radius: .48, tessellation: 24 }, scene), 0, .02, r.z, mat('#01020a', 0, .5));
   r.shadow.rotation.x = Math.PI / 2; r.shadow.scaling.y = .6;
@@ -599,11 +606,11 @@ runners.forEach(dress);
 function wear(look = profile) {
   const c = B.Color3.FromHexString(item('suit', look.suit)[2]);
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
-  player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .68);
-  player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.26);
+  player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.93, .95, 1), c, .5);
+  player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.06);
   if (player.armorMaterial) {
-    player.armorMaterial.diffuseColor = B.Color3.Lerp(new B.Color3(.06, .1, .2), c, .42);
-    player.armorMaterial.emissiveColor = player.armorMaterial.diffuseColor.scale(.34);
+    player.armorMaterial.diffuseColor = B.Color3.Lerp(new B.Color3(.06, .1, .22), c, .22);
+    player.armorMaterial.emissiveColor = player.armorMaterial.diffuseColor.scale(.22);
   }
   Object.values(headParts).flat().forEach(m => m.setEnabled(false));
   (headParts[look.helmet] || headParts.Visor).forEach(m => m.setEnabled(true));

@@ -1,5 +1,5 @@
 // Bump the version when files change
-const CACHE = 'revived-runner-v22';
+const CACHE = 'revived-runner-v23';
 const FILES = ['./', 'index.html', 'game.js', 'robot.js', 'artifacts.js', 'icons.js', 'loader.js', 'babylon.js', 'supabase.js', 'cloud.js', 'live.js', 'install.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico', 'splash.jpg'];
 const NETWORK_FIRST = new Set(['/', '/index.html', '/game.js', '/robot.js', '/artifacts.js', '/icons.js', '/loader.js', '/manifest.webmanifest', '/cloud.js', '/live.js', '/install.js', '/sw.js']);
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
