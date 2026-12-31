@@ -206,7 +206,7 @@
   el('lstart').onclick = () => {
     const ids = people.filter(p => !p.racing).map(p => p.key);
     if (ids.length < 2) return;
-    const race = { level, length: selectedRaceLength && RACE_LENGTHS.includes(+selectedRaceLength) ? +selectedRaceLength : RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)], seed: Math.random() };
+    const race = { level, length: selectedRaceLength && RACE_LENGTHS.includes(+selectedRaceLength) ? +selectedRaceLength : RACE_LENGTHS[Math.floor(Math.random() * RACE_LENGTHS.length)], seed: Math.random(), track: window.Tracks.choose() };
     send('start', { ids, race }); begin(ids, race);
   };
   el('lleave').onclick = () => channel ? (leave(), el('lmsg').style.whiteSpace = '', say('You left the room.')) : close();

@@ -326,7 +326,7 @@ html,body{background:#030617;color:#edf7ff;font-family:Inter,"Segoe UI",system-u
 <nav class="side right">
 <button type="button" class="nav" data-open="daily" aria-haspopup="dialog"><img src="ui/daily.webp" alt=""><span><b>Daily Reward</b><small id="daily-caption">Claim your reward</small></span><i>›</i><em hidden></em></button>
 <button type="button" class="nav" data-open="achievements" aria-haspopup="dialog"><img src="ui/achievements.webp" alt=""><span><b>Achievements</b><small>Track progress</small></span><i>›</i></button>
-<button type="button" class="nav" data-open="setup" aria-haspopup="dialog"><img src="ui/settings.webp" alt=""><span><b>Race Setup</b><small>Difficulty and race length</small></span><i>›</i></button>
+<button type="button" class="nav" data-open="setup" aria-haspopup="dialog"><img src="ui/settings.webp" alt=""><span><b>Race Setup</b><small>Track, difficulty, length</small></span><i>›</i></button>
 <button type="button" class="nav" data-open="missions" aria-haspopup="dialog"><img src="ui/missions.webp" alt=""><span><b>Missions</b><small>Complete tasks</small></span><i>›</i><em hidden></em></button>
 </nav>
 <p id="msg" role="status">JUMP twice to double jump · SLIDE at green hatches · SMASH glass</p>
@@ -345,7 +345,7 @@ html,body{background:#030617;color:#edf7ff;font-family:Inter,"Segoe UI",system-u
 <section data-drawer="settings"><button id="mute" class="row">Sound: on</button><button id="openLayout" class="row">Arrange controls<small>Move and resize race buttons</small></button><button id="openProfile" class="row">Profile<small>Player ID and device transfer</small></button></section>
 <section data-drawer="missions"><div id="mission-list"></div><p class="note">New missions every day.</p></section>
 <section data-drawer="daily"><p class="big" id="daily-amount">◆ 50</p><p class="note" id="daily-note"></p><button type="button" class="row primary" id="daily-claim">Claim reward</button></section>
-<section data-drawer="setup"><h3>Difficulty</h3><div id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div><h3>Race length</h3><div id="race-length"><button data-len="0" aria-pressed="true">Random</button><button data-len="720">720m</button><button data-len="960">960m</button><button data-len="1200">1200m</button><button data-len="1500">1500m</button></div><h3>Rival</h3><button id="vs" class="row">Rival: Bot</button></section>
+<section data-drawer="setup"><h3>Difficulty</h3><div id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div><h3>Track</h3><div id="race-track"><button data-v="random">Random</button><button data-v="city">Neon City</button><button data-v="orbital">Orbital Station</button><button data-v="belt">Asteroid Belt</button></div><h3>Race length</h3><div id="race-length"><button data-len="0" aria-pressed="true">Random</button><button data-len="720">720m</button><button data-len="960">960m</button><button data-len="1200">1200m</button><button data-len="1500">1500m</button></div><h3>Rival</h3><button id="vs" class="row">Rival: Bot</button></section>
 </div>
 </div>
 </div>

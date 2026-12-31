@@ -58,9 +58,10 @@
 #panel.cmd #drawer .row small{display:block;font-weight:500;font-size:10.5px;color:#9db8d8}
 #panel.cmd #drawer .row:disabled{opacity:.45;cursor:default}
 #panel.cmd #drawer .row.primary{text-align:center;border:0;background:linear-gradient(#ffe27a,#ffae1f);color:#231400;font-weight:900}
+#drawer #race-track{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 #drawer #level,#drawer #race-length{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0;padding:0;border:0;background:none}
-#panel.cmd #drawer #level button,#panel.cmd #drawer #race-length button{min-width:0;padding:8px 3px;border-radius:10px;border:1px solid #6fd8ff55;background:#ffffff0d;font:800 11px system-ui}
-#panel.cmd #drawer #level button[aria-pressed=true],#panel.cmd #drawer #race-length button[aria-pressed=true]{background:#1f8fb8;border-color:#bff6ff}
+#panel.cmd #drawer #race-track button,#panel.cmd #drawer #level button,#panel.cmd #drawer #race-length button{min-width:0;padding:8px 3px;border-radius:10px;border:1px solid #6fd8ff55;background:#ffffff0d;font:800 11px system-ui}
+#panel.cmd #drawer #race-track button[aria-pressed=true],#panel.cmd #drawer #level button[aria-pressed=true],#panel.cmd #drawer #race-length button[aria-pressed=true]{background:#1f8fb8;border-color:#bff6ff}
 #panel.cmd #drawer #level button[data-v=impossible][aria-pressed=true]{background:#9b2540;border-color:#ff9bb0}
 #drawer .big{margin:2px 0;font:900 30px system-ui;color:#7ff6ff;text-align:center}
 #drawer .note{margin:0;font-size:11px;color:#9db8d8;text-align:center}

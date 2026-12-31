@@ -182,6 +182,8 @@ function mountains(end, keep) {
     }
   });
 }
+// Everything that only belongs to the Neon City track
+const cityParts = [];
 function scenery(end) {
   seed = 2077;
   const parts = new Map(); // one bucket per material and stretch of track
@@ -216,7 +218,7 @@ function scenery(end) {
     keep(box(.14, .7, .14, d, .35, 3.15, steel, world));
     keep(orb(.17, d, .74, 3.15, neon[1], world, 6));
   }
-  const bar = tube(end + 60, .09, end / 2 - 20, .6, 3.15, steel, world, 6); bar.rotation.z = Math.PI / 2;
+  const bar = tube(end + 60, .09, end / 2 - 20, .6, 3.15, steel, world, 6); bar.rotation.z = Math.PI / 2; cityParts.push(bar);
   mountains(end, keep);
   // The track is the top of a solid armoured wall. It opens where a shortcut tunnel runs
   const plate = mat('#3b4a70', .2), edge = mat('#66779f', .25), seam = mat('#121830', .3), bolt = mat('#c3cde8', .3), amber = mat('#ffb02e', .55);
@@ -237,15 +239,14 @@ function scenery(end) {
     const parent = list[0].parent || world, m = list[0].material;
     list.forEach(x => x.parent = null); // world sits at the origin, so positions stay the same
     const one = list.length > 1 ? B.Mesh.MergeMeshes(list, true, true) : list[0];
-    one.material = m; one.parent = parent; one.isPickable = false;
+    one.material = m; one.parent = parent; one.isPickable = false; cityParts.push(one);
   }
 }
 function buildWorld() {
   seed = 626;
   const end = COURSE_LENGTH + 40, mid = end / 2 - 20;
-  box(end + 60, 1, 5, mid, -.5, .8, mat('#2b3658', .22), world);
-  box(end + 60, .1, .1, mid, 0, -1.7, mat('#2ee6ff', 1), world);
-  for (let d = -30; d < end; d += 4) box(.5, .13, .05, d, -.58, -1.73, mat('#ffb02e', .4), world);
+  cityParts.push(box(end + 60, 1, 5, mid, -.5, .8, mat('#2b3658', .22), world), box(end + 60, .1, .1, mid, 0, -1.7, mat('#2ee6ff', 1), world));
+  for (let d = -30; d < end; d += 4) cityParts.push(box(.5, .13, .05, d, -.58, -1.73, mat('#ffb02e', .4), world));
   scenery(end);
   // Slopes are slower alternate pathways; players can jump off them or use them as safe routes.
   slope(285, 335, 0, 1.1);
@@ -282,15 +283,15 @@ function buildWorld() {
     const h = { d, type, w: type === 'crate' ? .9 : .6 };
     if (type === 'crate') { h.y0 = 0; h.y1 = 2.6; h.mesh = crate(d, 0, 3, -.45); h.back = crate(d, 0, 3, 1.15); }
     if (type === 'low') { h.y0 = 0; h.y1 = .85; h.mesh = box(.6, .85, 2.8, d, .425, .4, mat('#ff3d6e', .55), world); }
-    if (type === 'wall') { h.y0 = 0; h.y1 = 1.65; h.mesh = box(.5, 1.65, 2.8, d, .825, .4, mat('#a24bff', .5), world); box(.56, .1, 2.86, d, 1.6, .4, mat('#ffffff', .8), world); }
-    if (type === 'high') { h.y0 = 1.25; h.y1 = 2.05; h.mesh = box(.6, .8, 2.8, d, 1.65, .4, mat('#ffd84a', .55), world); box(.12, 2.05, .12, d, 1.02, 2, mat('#ffd84a', .4), world); }
+    if (type === 'wall') { h.y0 = 0; h.y1 = 1.65; h.mesh = box(.5, 1.65, 2.8, d, .825, .4, mat('#a24bff', .5), world); box(.56, .1, 2.86, 0, .775, 0, mat('#ffffff', .8), h.mesh); }
+    if (type === 'high') { h.y0 = 1.25; h.y1 = 2.05; h.mesh = box(.6, .8, 2.8, d, 1.65, .4, mat('#ffd84a', .55), world); box(.12, 2.05, .12, 0, -.63, 1.6, mat('#ffd84a', .4), h.mesh); }
     if (type === 'drone') {
       h.mesh = ball(.75, d, 1.75, 0, mat('#ff6a3d', .8), world);
       box(1.3, .08, .3, 0, .28, 0, mat('#ffffff', .6), h.mesh);
     }
-    if (type === 'tnt') { h.y0 = 0; h.y1 = 1.2; h.mesh = box(.72, 1.2, 1.35, d, .6, .35, mat('#ff304f', .85), world); box(.5, .08, .08, d, 1.24, -.05, mat('#ffd84a', 1), world); }
-    if (type === 'laser') { h.y0 = .15; h.y1 = 1.95; h.mesh = box(.18, 1.8, 2.3, d, 1.05, .35, mat('#ff174f', 1, .72), world); ring(.52, .06, d, 1.05, -.85, mat('#ff304f', 1), world); }
-    if (type === 'mine') { h.y0 = .65; h.y1 = 1.25; h.mesh = ball(.7, d, .82, .35, mat('#ff304f', 1), world, 10); ring(.85, .05, d, .82, .35, mat('#ffd84a', 1), world); }
+    if (type === 'tnt') { h.y0 = 0; h.y1 = 1.2; h.mesh = box(.72, 1.2, 1.35, d, .6, .35, mat('#ff304f', .85), world); box(.5, .08, .08, 0, .64, -.4, mat('#ffd84a', 1), h.mesh); }
+    if (type === 'laser') { h.y0 = .15; h.y1 = 1.95; h.mesh = box(.18, 1.8, 2.3, d, 1.05, .35, mat('#ff174f', 1, .72), world); ring(.52, .06, 0, 0, -1.2, mat('#ff304f', 1), h.mesh); }
+    if (type === 'mine') { h.y0 = .65; h.y1 = 1.25; h.mesh = ball(.7, d, .82, .35, mat('#ff304f', 1), world, 10); ring(.85, .05, 0, 0, 0, mat('#ffd84a', 1), h.mesh); }
     if (type === 'low' || type === 'wall' || type === 'high') for (const z of [-1.48, 1.48]) {
       const post = tube(h.y1 - h.y0 + .18, .22, 0, 0, z, mat('#c8d4ff', .25), h.mesh, 10);
       orb(.26, 0, (h.y1 - h.y0) / 2 + .16, z, mat(type === 'high' ? '#ffd84a' : type === 'wall' ? '#c884ff' : '#ff3d6e', 1), h.mesh, 8);
@@ -979,8 +980,10 @@ function start() {
   const requestedLength = shared?.length || selectedRaceLength;
   raceLength = requestedLength && lengths.includes(+requestedLength) ? +requestedLength : lengths[Math.floor(Math.random() * lengths.length)];
   finishParts.forEach((mesh, i) => { mesh.position.x = raceLength; mesh.material = mat(i === 2 ? '#ffffff' : level === 'easy' ? '#4dffb0' : level === 'impossible' ? '#ff3d55' : '#ffd84a', .9); });
+  // A ghost or saved record must be raced on the track it was set on
+  const replayTrack = !solo ? null : raceMode === 'ghost' ? runs[raceLength]?.track || 'city' : raceMode === 'revived' && revivedRun?.length === raceLength ? 'city' : null;
   applyEnvironment(shared?.seed);
-  window.EnvironmentAssets?.beginRace({ seed: shared?.seed ?? Math.random(), level, length: raceLength, solo: !shared?.seed });
+  window.Tracks?.begin(shared ? shared.track || 'city' : replayTrack || window.Tracks.choose());
   reset(player); reset(rival); renderArtifactControls();
   time = 0; count = 3; collected = 0; state = 'count';
   autoUntil = 0; $('race-tools').hidden = false; $('pause-screen').hidden = true;
@@ -1131,12 +1134,14 @@ function think(r, speed) {
   const cfg = LEVELS[level], s = shortcuts.find(s => r.d > s.d0 - 7 && r.d < s.d0);
   if (s && !r.chosen.has(s)) { r.chosen.add(s); if (Math.random() < cfg.short) slide(r); }
   if (r.held && Math.random() < cfg.power * .04) useBotPower(r);
-  const h = hazards.find(h => h.active && !r.broke.has(h) && h.d > r.d && h !== r.seen && h.d - r.d < speed * cfg.reaction && (r.under ? h.y1 < 0 : h.y1 > 0));
+  const h = hazards.find(h => h.active && !r.broke.has(h) && h.d > r.d && h !== r.seen && h.d - r.d < speed * cfg.reaction && (r.under ? h.y1 < 0 && !h.motion : h.y1 > 0 || h.motion));
   if (!h) return;
-  const low = h.type === 'low' || h.type === 'wall';
+  // Moving obstacles are judged by where they will be on arrival
+  const { y0, y1 } = h.motion ? h.motion(time + (h.d - r.d) / speed) : h;
+  const low = h.type !== 'crate' && y0 < 1 && !(r.under);
   if (!low && h.d - r.d > speed * .2) return;
   r.seen = h;
-  if (h.y1 <= r.y + .1 || h.y0 >= r.y + 1.95 || Math.random() < cfg.miss) return;
+  if (y1 <= r.y + .1 || y0 >= r.y + 1.95 || Math.random() < cfg.miss) return;
   if (h.type === 'crate') smash(r); else if (low) jump(r); else slide(r);
 }
 function useBotPower(r) {
@@ -1170,7 +1175,7 @@ function step(r, dt, pace) {
   r.d += speedOf(r, pace) * dt;
   const before = r.y, height = FX.flight(r), flying = height !== null;
   if (flying) { r.vy = (height - r.y) * 7; r.y += r.vy * dt; r.jumps = 0; r.slide = 0; }
-  else { r.vy -= 28 * dt; if (r.glide) r.vy = Math.max(r.vy, -4.5); r.y += r.vy * dt; }
+  else { r.vy -= (window.Tracks?.gravity || 28) * dt; if (r.glide) r.vy = Math.max(r.vy, -4.5); r.y += r.vy * dt; }
   if (r.under && r.d >= r.under.d1) { // the exit throws you back up to the track
     r.under = null; r.vy = 17; r.jumps = 1;
     if (r === player) sfx.launch();
@@ -1267,7 +1272,7 @@ function finish() {
   player.fx = {}; player.portal = null; player.glide = 0;
   const record_ = !runs[raceLength] || player.done < runs[raceLength].time;
   if (record_) {
-    runs[raceLength] = { time: player.done, tape };
+    runs[raceLength] = { time: player.done, tape, track: window.Tracks?.current || 'city' };
     try { localStorage.setItem('ne-ghost-v4-' + raceLength, JSON.stringify(runs[raceLength])); } catch {}
     showRival();
   }
@@ -1305,7 +1310,6 @@ addEventListener('resize', fit);
 let clock = 0, cx = 0, lift = 0;
 function update(dt) {
   clock += dt;
-  window.EnvironmentAssets?.update(dt);
   if (state === 'menu') updateArenaButton();
   const pace = LEVELS[level].pace;
   if (state === 'count') {
@@ -1368,6 +1372,7 @@ function update(dt) {
     const y = 1.75 + Math.sin((net?.active ? time : clock) * (2.6 + environmentSeed * 1.8) + h.d * (1 + environmentSeed)) * (.3 + environmentSeed * .22);
     h.mesh.position.y = y; h.y0 = y - .35; h.y1 = y + .35;
   }
+  window.Tracks?.tick(dt);
   for (const g of gems) if (!g.taken) g.mesh.rotation.y += dt * 3;
   for (const g of arenaGems) if (!g.taken) g.mesh.rotation.y += dt * 4;
   for (const p of pickups) p.mesh.rotation.y += dt * 2;
