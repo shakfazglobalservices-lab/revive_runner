@@ -687,16 +687,6 @@ function shop(note = '') {
     return b;
   }));
   $('note').textContent = note;
-  const loadout = $('equipped-gear-grid');
-  if (loadout) {
-    const equipped = profile.equippedArtifacts.map(artifact).filter(Boolean).filter(a => artifactEquipped(a.id));
-    loadout.replaceChildren(...(equipped.length ? equipped.map(a => {
-      const card = document.createElement('div'); card.className = 'equipped-gear-card';
-      const img = document.createElement('img'); img.alt = ''; ICONS.set(img, 'artifact', a.id);
-      const text = document.createElement('div'), name = document.createElement('b'), lv = document.createElement('small');
-      name.textContent = a.name; lv.textContent = `Lv.${artifactLevel(a.id)}`; text.append(name, lv); card.append(img, text); return card;
-    }) : [Object.assign(document.createElement('div'), { className: 'equipped-empty', textContent: 'No artifacts equipped yet. Visit the Artifact Store.' })]));
-  }
 }
 function pick(slot, name, price, mine) {
   const key = slot + ':' + name;
@@ -812,24 +802,6 @@ $('done').onclick = () => {
   state = 'menu'; app.classList.remove('shopping'); trying = null; wear();
   $('shop').hidden = true; $('panel').hidden = false;
 };
-$('runner-customize').onclick = () => {
-  const panel = $('runner-customization'), open = panel.hidden;
-  panel.hidden = !open; $('runner-customize').classList.toggle('active', open);
-  if (open) { for (const id of ['suit', 'helmet', 'trail']) $(id).open = true; shop(); }
-};
-$('top-race-setup').onclick = () => {
-  const setup = $('setup'); setup.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-  setup.querySelectorAll('details').forEach(d => d.open = true);
-  setup.animate?.([{ filter: 'brightness(1)' }, { filter: 'brightness(1.45)' }, { filter: 'brightness(1)' }], { duration: 600 });
-};
-function dailyReward() {
-  const key = 'revived-runner-daily-' + new Date().toISOString().slice(0, 10), button = $('daily-reward');
-  const claimed = localStorage.getItem(key) === '1';
-  if (claimed) { button.textContent = 'Daily Reward · Claimed'; button.classList.add('claimed'); button.disabled = true; return; }
-  button.textContent = 'Daily Reward · ◆250';
-  button.onclick = () => { profile.wallet += 250; profile.total += 250; profile.stats && (profile.stats.gems = (profile.stats.gems || 0) + 250); localStorage.setItem(key, '1'); save(); wear(); button.textContent = 'Daily Reward · Claimed'; button.classList.add('claimed'); button.disabled = true; $('msg').textContent = 'Daily reward claimed: ◆250'; };
-}
-dailyReward();
 $('name').oninput = () => { profile.name = $('name').value.trim(); save(); };
 
 // Sparks, speed streaks and sky
@@ -1420,9 +1392,11 @@ function update(dt) {
   }
   if (home) {
     const px = dir * player.d, narrow = app.clientWidth / app.clientHeight < 1.9;
-    camera.position.set(px - .1, player.y + 1.2, narrow ? -10.2 : -9); camera.rotation.set(.055, 0, 0);
-    player.root.rotation.y = 2.35 + Math.sin(clock * .7) * .45;
+    camera.position.set(px, player.y + 1.5, narrow ? -8.8 : -8); camera.rotation.set(.055, 0, 0);
+    player.root.rotation.y = 2.85 + Math.sin(clock * .5) * .22; // nearly facing you, with a slow sway
+    player.root.position.y = player.y + .27; player.shadow.position.y = .285; // up on the platform
   }
+  window.Pedestal?.update(home, dir * player.d, clock);
   space(dt);
   for (const s of streaks) {
     const flash = FX.on(player, 'flashSpeed');
