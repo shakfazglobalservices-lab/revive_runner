@@ -32,10 +32,11 @@
         await load(src);
         fill.style.width = Math.round(++done / files.length * 92) + '%';
       }
-      // Give the runner model a moment; the game still starts without it on a slow link
-      await Promise.race([window.runnerReady, new Promise(next => setTimeout(next, 6000))]);
+      // Do not hold the splash for a slow optional model. The game has a built-in
+      // fallback runner and the model can finish loading after the menu appears.
+      await Promise.race([window.runnerReady, new Promise(next => setTimeout(next, 1800))]);
       await paint();
-      await new Promise(next => setTimeout(next, Math.max(0, 1800 - (performance.now() - shown))));
+      await new Promise(next => setTimeout(next, Math.max(0, 350 - (performance.now() - shown))));
       fill.style.width = '100%';
       ready = true; splash.classList.add('ready'); text.textContent = 'Tap to start'; splash.focus();
     } catch {
