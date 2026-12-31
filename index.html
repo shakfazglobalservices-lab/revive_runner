@@ -294,6 +294,8 @@ html,body{background:#030617;color:#edf7ff;font-family:Inter,"Segoe UI",system-u
 #panel{grid-template-columns:minmax(190px,25cqw) minmax(0,1fr) minmax(250px,29cqw);gap:1.5cqw}.home-top{z-index:2}.home-mid{z-index:1;align-self:center}.home-mid p{font-size:clamp(10px,1.2cqw,14px)}#pcard,#setup{z-index:2;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;padding:0 clamp(4px,1cqw,14px);overflow:visible;align-self:center}.who,.meter,#pnext{background:#07152ccc;border-color:var(--ui-line)}.who{padding:10px 12px;border:1px solid var(--ui-line);border-radius:16px;box-shadow:0 12px 28px #0006}.meter{margin-top:8px;padding:0 1px}.home-actions{gap:10px}.home-utility-row{grid-template-columns:1fr 1fr;min-height:86px;gap:8px}.artifact-summary{margin:auto;transform:scale(.88)}.arena-home{width:100%;height:72px;border-radius:18px!important}.arena-home .arena-home-icon{font-size:25px}.home-button-grid{display:flex;flex-direction:column;gap:8px}.home-button-grid button{position:relative;min-height:47px;padding-left:58px!important;text-align:left!important;border-radius:16px!important}.home-button-grid button::before{content:'◆';position:absolute;left:10px;top:7px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--ui-cyan);background:radial-gradient(circle,#1c6b8d,#07152c 70%);color:var(--ui-cyan);font-size:16px;box-shadow:0 0 14px #5ee7ff33}.home-button-grid #open::before{content:'◉'}.home-button-grid #openStore::before{content:'▣'}.home-button-grid #openProfile::before{content:'♙'}.home-button-grid #openLayout::before{content:'⌘'}.home-button-grid button:hover::before{box-shadow:0 0 22px #5ee7ff88}
 #setup{display:flex;flex-direction:column;gap:10px}.command-panel{width:100%}#setup>.two{order:3;gap:8px}#setup>.two button{min-height:44px;border-radius:14px!important}.command-panel #level{grid-template-columns:repeat(3,1fr)}#panel #go{order:4;width:100%;min-height:66px;margin-top:4px;border-radius:18px;font-size:clamp(16px,2cqw,24px);box-shadow:0 0 30px #ffb93855,0 7px 0 #8a4a06}
 #panel #go::after{content:'  »';font-size:1.2em}.home-top h1{z-index:3}@media(max-width:900px){#panel{grid-template-columns:minmax(150px,27cqw) minmax(0,1fr) minmax(190px,31cqw)}.home-button-grid button{min-height:42px;font-size:10px;padding-left:48px!important}.home-button-grid button::before{left:7px;top:6px;width:28px;height:28px}.command-panel summary{font-size:10px}}
+.home-tools{display:flex;gap:8px;align-items:center}.daily-reward{width:100%;min-height:44px;border-radius:14px;border:1px solid #ffd84a88;background:#ffd84a12;color:#ffe6a0;font:800 12px system-ui;box-shadow:0 5px 0 #211706}.daily-reward.claimed{opacity:.5;color:#8ea2c0;border-color:var(--ui-line);box-shadow:none}.equipped-section{margin:10px 0 12px;padding:12px;border:1px solid #2ee6ff44;border-radius:16px;background:#07152dcc}.equipped-section h3{margin:0 0 9px;color:#63dfff;font-size:12px;letter-spacing:1.5px;text-transform:uppercase}.equipped-section h3::after{content:' · active loadout';color:#8ea2c0;font-size:10px;letter-spacing:0;text-transform:none}.equipped-gear-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.equipped-gear-card{display:flex;align-items:center;gap:7px;min-width:0;padding:7px;border:1px solid #c45bff66;border-radius:11px;background:radial-gradient(circle at 30% 20%,#2a1a5e,#0b1430 72%)}.equipped-gear-card img{width:34px;height:34px;flex:none}.equipped-gear-card b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eaf2ff;font-size:10px}.equipped-gear-card small{color:#ffd84a;font-size:9px}.equipped-empty{grid-column:1/-1;color:#8ea2c0;font-size:11px;text-align:center;padding:10px}.customize-runner{width:100%;padding:12px;border-radius:13px;border:1px solid #5ee7ff88;background:#5ee7ff12;color:#eaf2ff;font:800 13px system-ui;text-align:left;box-shadow:inset 0 1px #fff2}.customize-runner span{float:right;color:#8ea2c0;font-size:10px;padding-top:2px}.customize-runner:hover{background:#5ee7ff22;border-color:#5ee7ffcc}.runner-customization[hidden]{display:none}
+#runner-customization #gear{display:none}
 </style>
 </head>
 <body>
@@ -311,20 +313,20 @@ html,body{background:#030617;color:#edf7ff;font-family:Inter,"Segoe UI",system-u
 <section id="pause-screen" hidden role="dialog" aria-label="Race paused"><div class="pause-card"><b>RACE PAUSED</b><small id="pause-note">Take a breath, runner.</small><div class="opts"><button id="resume-race">Resume</button><button id="quit-race">Quit race</button></div></div></section>
 <button class="pad" id="bs">SLIDE</button><button class="pad" id="bp" disabled>POWER</button><button class="pad" id="bm">SMASH</button><button class="pad" id="bj">JUMP</button><button class="pad" id="bc" hidden>SLOW</button><div id="artifact-controls" aria-label="Artifact controllers"></div>
 <div id="panel">
-<header class="home-top"><h1>REVIVED <span>RUNNER</span></h1><button id="mute" class="chip">Sound: on</button></header>
+<header class="home-top"><h1>REVIVED <span>RUNNER</span></h1><div class="home-tools"><button id="top-race-setup" class="chip">Race setup</button><button id="mute" class="chip">Sound: on</button></div></header>
 <aside class="glass" id="pcard">
 <div class="who"><i id="prank">1</i><div><b id="pname">Runner</b><small id="ptitle">Rookie</small></div><em id="pgems">◆ 0</em></div>
 <div class="meter"><i id="pfill"></i></div><small id="pnext"></small>
 <div class="home-actions">
 <div class="home-utility-row"><div class="loadout" id="pload"></div><button id="openArena" class="arena-home"><span class="arena-home-icon">◆</span><b>GEM ARENA</b><small id="arena-home-caption">0 tickets</small></button></div>
-<div class="home-button-grid"><button id="open">My runner</button><button id="openStore">Artifact store</button><button id="openProfile">Profile &amp; friends</button><button id="openLayout">Arrange controls</button></div>
+<div class="home-button-grid"><button id="open">Runner</button><button id="openStore">Artifact store</button><button id="openProfile">Profile &amp; friends</button><button id="openLayout">Arrange controls</button></div>
 </div>
 </aside>
 <div class="home-mid"><p id="msg">JUMP twice to double jump · SLIDE at green hatches · SMASH glass</p></div>
 <aside class="glass" id="setup">
 <details class="command-panel" open><summary><i class="command-icon">⚡</i><span>Race difficulty</span><em>Choose</em></summary><div id="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="veryhard">Very hard</button><button data-v="superhard">Super hard</button><button data-v="impossible">Impossible</button></div></details>
 <details class="command-panel" open><summary><i class="command-icon">◈</i><span>Race length</span><em>Choose</em></summary><div id="race-length"><button data-len="0" aria-pressed="true">Random</button><button data-len="720">720m</button><button data-len="960">960m</button><button data-len="1200">1200m</button><button data-len="1500">1500m</button></div></details>
-<div class="two"><button id="vs">Rival: Bot</button><button id="friends">Play live</button></div>
+<div class="two"><button id="vs">Rival: Bot</button><button id="friends">Live Race</button></div><button id="daily-reward" class="daily-reward">Daily Reward</button>
 <button id="go">Start race</button>
 </aside>
 </div>
@@ -338,10 +340,13 @@ html,body{background:#030617;color:#edf7ff;font-family:Inter,"Segoe UI",system-u
 <div class="lab-head"><h2>RUNNER LAB</h2><button id="done">Done</button></div>
 <div class="lab-id"><input id="name" maxlength="14" placeholder="Runner name" aria-label="Runner name"><span id="rank"></span></div>
 <div id="note" role="status"></div>
+<section class="equipped-section"><h3>Equipped Artifacts</h3><div id="equipped-gear-grid"></div></section><button id="runner-customize" class="customize-runner">Customize runner <span>Suit · Head · Trail</span></button>
+<div id="runner-customization" hidden>
 <details class="slot" id="gear"><summary><b>Artifacts</b><span>race technology</span><em></em></summary><div class="opts"></div></details>
 <details class="slot" id="suit"><summary><b>Suit</b><span>armour colour</span><em></em></summary><div class="opts"></div></details>
 <details class="slot" id="helmet"><summary><b>Head</b><span>helmet style</span><em></em></summary><div class="opts"></div></details>
 <details class="slot" id="trail"><summary><b>Trail</b><span>race effect</span><em></em></summary><div class="opts"></div></details>
+</div>
 <div id="cloud" style="font-size:11px;opacity:.65"></div>
 </div>
 <section id="profile" hidden aria-label="Player profile">
