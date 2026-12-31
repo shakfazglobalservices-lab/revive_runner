@@ -14,6 +14,8 @@ window.makeRobotRunner = function makeRobotRunner(color, z) {
   for (const m of [cloth, under]) m.emissiveFresnelParameters = new B.FresnelParameters({ bias: .15, power: 2.8, leftColor: new C(1.35, 1.5, 2.1), rightColor: new C(.5, .55, .66) });
   const silver = gloss('android-silver' + z, '#8fa3c8', .35, 1), visor = gloss('android-visor' + z, '#031226', .1, 1);
   const light = new B.StandardMaterial('android-light' + z, scene);
+  const cobalt = gloss('android-cobalt' + z, '#0a2a90', .35, 1); // used by the Apex model
+  cobalt.diffuseColor = C.Lerp(new C(.02, .13, .56), tint, .15); cobalt.emissiveColor = cobalt.diffuseColor.scale(.18);
   light.diffuseColor = C.Black(); light.specularColor = C.Black(); light.emissiveColor = C.Lerp(tint, C.White(), .25); light.neon = true;
 
   // A smooth turned shell. profile = [radius, height] pairs from bottom to top.
@@ -100,5 +102,5 @@ window.makeRobotRunner = function makeRobotRunner(color, z) {
   const bubble = ball(2.3, 0, 1.1, 0, mat('#4aa8ff', .8, .22), root);
   // shell = the code-built body, hidden once the sculpted model takes over
   const shellMeshes = body.getChildMeshes(false).filter(m => !flames.some(f => m.isDescendantOf(f)));
-  return { root, body, hips, torso, legs, arms, bubble, cloth, flames, armor: [], armorMaterial: under, visor, silver, light, shell: shellMeshes, headGear, z, phase: z };
+  return { root, body, hips, torso, legs, arms, bubble, cloth, flames, armor: [], armorMaterial: under, visor, silver, light, cobalt, shell: shellMeshes, headGear, z, phase: z };
 };

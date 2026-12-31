@@ -1,10 +1,17 @@
-// The sculpted, rigged runner (models/runner.glb, clips: Idle, Run, Jump, Slide).
-// The code-built robot from robot.js stays on screen until this loads, and if it fails to load.
+// The sculpted, rigged runners (models/*.glb, clips: Idle, Run, Jump, Slide), one per rank range.
+// The code-built robot from robot.js stays on screen until a model loads, and if it fails to load.
 window.RunnerModel = (() => {
-  let container = null, loading = null;
-  const HEIGHT = 1.08; // model is 1.87 units tall; a touch larger reads better on a phone
-  function load() {
-    loading ||= B.SceneLoader.LoadAssetContainerAsync('models/', 'runner.glb', scene).then(c => {
+  // `from` is the first rank (index into RANKS) that wears this android
+  const TIERS = [
+    { name: 'Core', file: 'runner.glb', from: 0 },
+    { name: 'Swift', file: 'runner-2.glb', from: 6 },
+    { name: 'Apex', file: 'runner-3.glb', from: 12 }
+  ];
+  const tierFor = index => TIERS.reduce((n, t, i) => index >= t.from ? i : n, 0);
+  const containers = [], loading = [];
+  const HEIGHT = 1.08; // models are about 1.87 units tall; a touch larger reads better on a phone
+  function load(tier = 0) {
+    loading[tier] ||= B.SceneLoader.LoadAssetContainerAsync('models/', TIERS[tier].file, scene).then(c => {
       // The race moves the runner up and down itself, so keep the jump clip's crouch but not its lift
       for (const g of c.animationGroups) {
         g.stop();
@@ -12,20 +19,29 @@ window.RunnerModel = (() => {
         for (const t of g.targetedAnimations) if (t.target.name === 'Hips' && t.animation.targetProperty === 'position')
           t.animation.setKeys(t.animation.getKeys().map(k => ({ ...k, value: new B.Vector3(k.value.x, Math.min(k.value.y, .99), k.value.z) })));
       }
-      container = c;
+      containers[tier] = c;
     }).catch(e => console.warn('Runner model not loaded', e));
-    return loading;
+    return loading[tier];
   }
 
-  function attach(r) {
-    const copy = container.instantiateModelsToScene(n => n, false, { doNotInstantiate: true });
+  function detach(r) {
+    Object.values(r.model.clips).forEach(g => g.dispose());
+    r.model.skeletons.forEach(s => s.dispose());
+    r.model.holder.dispose(); // meshes only: the materials belong to the runner
+    r.model = null;
+  }
+
+  function attach(r, tier) {
+    const copy = containers[tier].instantiateModelsToScene(n => n, false, { doNotInstantiate: true });
     const holder = new B.TransformNode('runner-model', scene); holder.parent = r.body; holder.scaling.setAll(HEIGHT);
     copy.rootNodes.forEach(n => { n.parent = holder; });
     const nodes = {}; holder.getDescendants(false).forEach(n => { nodes[n.name] ||= n; });
     // The model's five materials map onto this runner's own, so suit colours keep working
-    const paint = { PearlWhite: r.cloth, MidnightBlue: r.armorMaterial, VisorGlow: r.visor, Silver: r.silver, CyanGlow: r.light };
+    const paint = { PearlWhite: r.cloth, MidnightBlue: r.armorMaterial, VisorGlow: r.visor, Silver: r.silver, CyanGlow: r.light,
+      PearlIron: r.cloth, CobaltPlate: r.cobalt, MidnightSuit: r.armorMaterial, VisorGlass: r.visor };
     const meshes = holder.getChildMeshes(false).filter(m => m.getTotalVertices() > 0);
     const outlined = r.shell.some(m => m.renderOutline), ghosted = Math.min(...r.shell.map(m => m.visibility));
+    if (r.model) detach(r);
     for (const m of meshes) {
       m.material = paint[m.material?.name] || r.cloth; m.visibility = ghosted; m.alwaysSelectAsActiveMesh = true;
       if (outlined && !m.material.neon) { m.renderOutline = true; m.outlineWidth = .008; m.outlineColor = new B.Color3(.015, .02, .07); }
@@ -34,7 +50,7 @@ window.RunnerModel = (() => {
     const clips = {};
     for (const g of copy.animationGroups) { g.start(true); g.pause(); clips[g.name.replace(/^Clone of /, '')] = g; }
     const rest = {}; for (const n of ['RightUpLeg', 'RightLeg']) rest[n] = nodes[n]?.rotationQuaternion?.clone();
-    r.model = { holder, nodes, clips, rest };
+    r.model = { tier, holder, nodes, clips, rest, skeletons: copy.skeletons };
     r.onModel?.();
   }
 
@@ -45,7 +61,10 @@ window.RunnerModel = (() => {
 
   // Called after the built-in pose each frame
   function animate(r, o) {
-    if (!r.model) { if (container) attach(r); else { load(); return; } }
+    if (r.model?.tier !== o.tier) { // rank moved up a range, or a live rival wears another android
+      if (containers[o.tier]) attach(r, o.tier); else load(o.tier);
+    }
+    if (!r.model) return;
     if (o.sliding) {
       const p = r.remote ? .5 : clamp(1 - r.slide / .75); // drop quickly, hold low, get up at the end
       pose(r, 'Slide', p < .2 ? p / .2 * .34 : p < .8 ? .34 + (p - .2) / .6 * .26 : .6 + (p - .8) / .2 * .4);
@@ -77,5 +96,5 @@ window.RunnerModel = (() => {
       r.headGear.rotation.x = tilt;
     }
   }
-  return { load, animate };
+  return { TIERS, tierFor, load, animate };
 })();

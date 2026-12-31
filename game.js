@@ -595,7 +595,7 @@ function updateRankDisplay() {
   ctx.fillStyle = '#a9c8df'; ctx.font = '24px system-ui'; ctx.fillText(next ? `${next[0] - profile.total} gems to ${next[1]}` : 'MAXIMUM RANK', 256, 190); rankTexture.update();
 }
 
-window.runnerReady = window.RunnerModel?.load();
+window.runnerReady = window.RunnerModel?.load(window.RunnerModel.tierFor(rank()));
 // A dark edge around each runner, and a shadow to plant them on the ground
 function dress(r) {
   for (const m of r.root.getChildMeshes(false)) {
@@ -611,6 +611,10 @@ function wear(look = profile) {
   skin.diffuseColor = c; skin.emissiveColor = c.scale(.4);
   player.cloth.diffuseColor = B.Color3.Lerp(new B.Color3(.9, .92, .96), c, .3);
   player.cloth.emissiveColor = player.cloth.diffuseColor.scale(.04);
+  if (player.cobalt) {
+    player.cobalt.diffuseColor = B.Color3.Lerp(new B.Color3(.02, .13, .56), c, .15);
+    player.cobalt.emissiveColor = player.cobalt.diffuseColor.scale(.18);
+  }
   if (player.armorMaterial) {
     player.armorMaterial.diffuseColor = B.Color3.Lerp(new B.Color3(.05, .08, .22), c, .08);
     player.armorMaterial.emissiveColor = player.armorMaterial.diffuseColor.scale(.22);
@@ -1208,7 +1212,9 @@ function draw(r, dt) {
     if (r.smash && i) { shoulder.rotation.x = -1.6; elbow.rotation.x = 0; }
     if (r.smash && !i) { shoulder.rotation.x = .85; elbow.rotation.x = -1.25; }
   });
-  window.RunnerModel?.animate(r, { sliding, air, staging, running, clock });
+  // Your rank picks your android; live rivals wear the one their own rank earned
+  const tier = r !== player && net?.active && r.tier !== undefined ? r.tier : window.RunnerModel?.tierFor(rank());
+  window.RunnerModel?.animate(r, { sliding, air, staging, running, clock, tier });
   FX.draw(r, dt);
   r.root.setEnabled(!(r.stun && Math.floor(r.phase * 2) % 2));
   r.bubble.setEnabled(r.shield > 0 || r.boost > 0 || r.slow > 0);
