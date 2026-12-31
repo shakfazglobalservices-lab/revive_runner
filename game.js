@@ -980,6 +980,7 @@ function start() {
   raceLength = requestedLength && lengths.includes(+requestedLength) ? +requestedLength : lengths[Math.floor(Math.random() * lengths.length)];
   finishParts.forEach((mesh, i) => { mesh.position.x = raceLength; mesh.material = mat(i === 2 ? '#ffffff' : level === 'easy' ? '#4dffb0' : level === 'impossible' ? '#ff3d55' : '#ffd84a', .9); });
   applyEnvironment(shared?.seed);
+  window.EnvironmentAssets?.beginRace({ seed: shared?.seed ?? Math.random(), level, length: raceLength, solo: !shared?.seed });
   reset(player); reset(rival); renderArtifactControls();
   time = 0; count = 3; collected = 0; state = 'count';
   autoUntil = 0; $('race-tools').hidden = false; $('pause-screen').hidden = true;
@@ -1304,6 +1305,7 @@ addEventListener('resize', fit);
 let clock = 0, cx = 0, lift = 0;
 function update(dt) {
   clock += dt;
+  window.EnvironmentAssets?.update(dt);
   if (state === 'menu') updateArenaButton();
   const pace = LEVELS[level].pace;
   if (state === 'count') {
@@ -1445,11 +1447,18 @@ function homeCard() {
   $('prank').textContent = i + 1; $('pname').textContent = profile.name || 'Runner'; $('ptitle').textContent = RANKS[i][1];
   $('pgems').textContent = '◆ ' + profile.wallet;
   $('pfill').style.width = (next ? Math.min(100, (profile.total - RANKS[i][0]) / (next[0] - RANKS[i][0]) * 100) : 100) + '%';
-  $('pnext').textContent = next ? `${next[0] - profile.total} gems to ${next[1]}` : 'Top rank reached';
-  const count = profile.equippedArtifacts.filter(artifactEquipped).length;
-  const summary = document.createElement('div'); summary.className = 'artifact-summary'; summary.title = count ? `${count} artifact${count === 1 ? '' : 's'} equipped` : 'No artifacts equipped';
-  const badge = document.createElement('em'); badge.textContent = count; const caption = document.createElement('small'); caption.textContent = count ? 'artifacts equipped' : 'no artifacts equipped';
-  summary.append(badge, caption); $('pload').replaceChildren(summary);
+  const nextNote = $('pnext'); if (nextNote) nextNote.textContent = next ? `${next[0] - profile.total} gems to ${next[1]}` : 'Top rank reached';
+  const equipped = profile.equippedArtifacts.filter(artifactEquipped).map(id => artifact(id)).filter(Boolean);
+  const grid = $('pload'); grid.replaceChildren();
+  if (!equipped.length) {
+    const empty = document.createElement('p'); empty.className = 'equipped-empty'; empty.textContent = 'No artifacts equipped'; grid.append(empty);
+  } else equipped.forEach(a => {
+    const card = document.createElement('div'); card.className = 'equipped-item'; card.title = `${a.name} · Lv.${artifactLevel(a.id)}`;
+    const img = document.createElement('img'); img.alt = a.name; ICONS.set(img, 'artifact', a.id);
+    const label = document.createElement('span'); label.textContent = a.name;
+    const level = document.createElement('small'); level.textContent = `Lv.${artifactLevel(a.id)}`;
+    card.append(img, label, level); grid.append(card);
+  });
 }
 // Weaker phones: after a few slow seconds in a race, drop the glow and outlines and draw fewer pixels
 let slowFor = 0, lite = false;

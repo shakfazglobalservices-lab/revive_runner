@@ -3,7 +3,7 @@
   const el = id => document.getElementById(id);
   const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const drawer = el('drawer');
-  const TITLES = { runner: 'Runner', gems: 'Gems', store: 'Store', friends: 'Friends', arena: 'Arena', achievements: 'Achievements', settings: 'Settings', missions: 'Missions', daily: 'Daily Reward', setup: 'Race setup' };
+  const TITLES = { runner: 'Runner', gems: 'Gem Arena', store: 'Store', friends: 'Friends', arena: 'Live Race', achievements: 'Achievements', settings: 'Settings', missions: 'Missions', daily: 'Daily Reward', setup: 'Race setup' };
   const LEFT = ['runner', 'gems', 'store', 'friends', 'daily'];
 
   // --- daily reward and missions (kept in profile.stats so cloud save carries them) ---
@@ -54,8 +54,8 @@
       row.append(make('b', '', title), make('small', '', how), make('em', '', ok ? '✓' : ''));
       return row;
     }));
-    if (name === 'gems') el('wallet-line').textContent = `◆ ${profile.wallet}`;
     if (name === 'arena' || name === 'gems') updateArenaButton();
+    if (name === 'gems') el('arena-nav-caption').textContent = `${arenaTickets()} tickets available`;
   }
   function open(name) {
     fill(name);
@@ -70,6 +70,7 @@
   el('panel').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) { if (e.target === drawer) close(); return; }
+    if (b.dataset.action === 'live') { el('friends').click(); return; }
     if (b.dataset.open) open(b.dataset.open);
     else if (b.dataset.go) open(b.dataset.go);
     else if (b.dataset.click) { close(); el(b.dataset.click).click(); }
@@ -78,7 +79,6 @@
   });
   el('drawer-close').onclick = close;
   addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  el('show-androids').onclick = () => { close(); el('tierchip')?.click(); };
   el('show-friends').onclick = () => { close(); el('openProfile').click(); document.querySelector('#profile [aria-controls=tab-friends]').click(); };
   el('mecard').onclick = () => el('openProfile').click();
   el('daily-claim').onclick = () => {
@@ -100,9 +100,8 @@
     const key = [summary, d.claimed, ready, tier].join('|');
     if (key === shown) return;
     shown = key;
-    el('setup-summary').textContent = summary;
     el('daily-caption').textContent = d.claimed ? 'Come back tomorrow' : 'Claim your reward';
-    document.querySelector('.daily em').hidden = d.claimed;
+    document.querySelector('[data-open="daily"] em').hidden = d.claimed;
     document.querySelector('[data-open=missions] em').hidden = !ready;
     el('pavatar').src = `models/thumb-${tier + 1}.jpg`;
   }
